@@ -1,0 +1,154 @@
+{
+  "$schema": "https://kilo.ai/config.json",
+  "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "small_model": "kilo/kilo-auto/free",
+  "permission": {
+    "*": "allow",
+    "read": "allow",
+    "edit": "allow",
+    "bash": "allow",
+    "glob": "allow",
+    "grep": "allow",
+    "task": "allow",
+    "websearch": "allow",
+    "webfetch": "allow",
+    "mcp": "allow",
+    "external_directory": "allow",
+    "list": "allow",
+    "skill": "allow",
+    "lsp": "allow",
+    "todoread": "allow",
+    "todowrite": "allow",
+    "browser_open": "allow",
+    "doom_loop": "allow",
+    "agent_manager": "allow",
+    "background_process": "allow",
+    "cron": "allow",
+    "plan": "allow"
+  },
+  "mcp": {
+    "playwright": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome"
+      ],
+      "enabled": true,
+      "timeout": 120000
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "chrome-devtools-mcp@latest"
+      ],
+      "enabled": true,
+      "timeout": 120000
+    },
+    "filesystem": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-filesystem",
+        "C:\\"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "github": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-github"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "sqlite": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "mcp-server-sqlite"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "postgres": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-postgres"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "context7": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@upstash/context7-mcp"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "docker": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "mcp-server-docker"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "google-drive": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-gdrive"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    },
+    "web-search": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-brave-search"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    }
+  }
+}
