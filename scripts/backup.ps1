@@ -39,14 +39,14 @@ if (Test-Path "$KILO_GLOBAL_DIR\GLOBAL_EXECUTION_PROTOCOL.md") {
 # 3. Backup de agentes
 if (Test-Path "$KILO_GLOBAL_DIR\agent") {
     Copy-Item -LiteralPath "$KILO_GLOBAL_DIR\agent" -Destination "$BACKUP_DIR\agent" -Recurse -Force
-    $agentCount = (Get-ChildItem -LiteralPath "$BACKUP_DIR\agent\*.md").Count
+    $agentCount = (Get-ChildItem -Path "$BACKUP_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "  [OK] $agentCount agentes copiados." -ForegroundColor Green
 }
 
 # 4. Backup de comandos
 if (Test-Path "$KILO_GLOBAL_DIR\command") {
     Copy-Item -LiteralPath "$KILO_GLOBAL_DIR\command" -Destination "$BACKUP_DIR\command" -Recurse -Force
-    $commandCount = (Get-ChildItem -LiteralPath "$BACKUP_DIR\command\*.md").Count
+    $commandCount = (Get-ChildItem -Path "$BACKUP_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "  [OK] $commandCount comandos copiados." -ForegroundColor Green
 }
 
@@ -68,8 +68,8 @@ $manifest = @{
         @{ name = "command/"; exists = Test-Path "$KILO_GLOBAL_DIR\command" }
         @{ name = ".env.local"; exists = Test-Path "$KILO_GLOBAL_DIR\.env.local" }
     )
-    agentCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
-    commandCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
+    agentCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
+    commandCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
 }
 $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$BACKUP_DIR\backup-manifest.json" -Encoding UTF8
 

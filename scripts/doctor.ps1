@@ -57,7 +57,7 @@ if ($kiloJsoncExists) {
 $agentDir = "$KILO_GLOBAL_DIR\agent"
 $agentExists = Test-Path $agentDir
 if ($agentExists) {
-    $agentCount = (Get-ChildItem -LiteralPath "$agentDir\*.md").Count
+    $agentCount = (Get-ChildItem -Path "$agentDir\*.md" -ErrorAction SilentlyContinue).Count
     Test-Component -Name "Agentes especializados" -Ok ($agentCount -eq 20) -Detail "$agentCount de 20 agentes" -Fix "Execute update.ps1 para restaurar agentes"
 } else {
     Test-Component -Name "Agentes especializados" -Ok $false -Detail "Diretório de agentes não encontrado" -Fix "Execute update.ps1 para restaurar agentes"
@@ -67,7 +67,7 @@ if ($agentExists) {
 $commandDir = "$KILO_GLOBAL_DIR\command"
 $commandExists = Test-Path $commandDir
 if ($commandExists) {
-    $commandCount = (Get-ChildItem -LiteralPath "$commandDir\*.md").Count
+    $commandCount = (Get-ChildItem -Path "$commandDir\*.md" -ErrorAction SilentlyContinue).Count
     Test-Component -Name "Comandos globais" -Ok ($commandCount -ge 6) -Detail "$commandCount comandos" -Fix "Execute update.ps1 para restaurar comandos"
 } else {
     Test-Component -Name "Comandos globais" -Ok $false -Detail "Diretório de comandos não encontrado" -Fix "Execute update.ps1 para restaurar comandos"
@@ -136,7 +136,7 @@ $envVars = @(
 )
 
 foreach ($envVar in $envVars) {
-    $value = $env:$envVar.Name
+    $value = Get-Item "Env:\$($envVar.Name)" -ErrorAction SilentlyContinue
     if ($value) {
         Test-Component -Name "Env: $($envVar.Name)" -Ok $true -Detail "Configurado para $($envVar.For)"
     } else {

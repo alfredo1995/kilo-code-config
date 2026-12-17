@@ -23,7 +23,8 @@ function Invoke-Safe {
         Write-Host "  [OK] $StepName concluído." -ForegroundColor Green
     }
     catch {
-        Write-Host "  [AVISO] Falha em $StepName: $_" -ForegroundColor Yellow
+        $errMsg = $_.Exception.Message
+        Write-Host ("  [AVISO] Falha em " + $StepName + ": " + $errMsg) -ForegroundColor Yellow
     }
 }
 
@@ -62,7 +63,7 @@ Invoke-Safe {
             New-Item -ItemType Directory -Path $destDir -Force | Out-Null
         }
         Copy-Item -LiteralPath "$sourceDir\*" -Destination $destDir -Recurse -Force
-        $count = (Get-ChildItem -LiteralPath "$destDir\*.md").Count
+        $count = (Get-ChildItem -Path "$destDir\*.md" -ErrorAction SilentlyContinue).Count
         Write-Host "    $count agentes atualizados."
     }
 } -StepName "Atualizar agentes"
@@ -76,7 +77,7 @@ Invoke-Safe {
             New-Item -ItemType Directory -Path $destDir -Force | Out-Null
         }
         Copy-Item -LiteralPath "$sourceDir\*" -Destination $destDir -Recurse -Force
-        $count = (Get-ChildItem -LiteralPath "$destDir\*.md").Count
+        $count = (Get-ChildItem -Path "$destDir\*.md" -ErrorAction SilentlyContinue).Count
         Write-Host "    $count comandos atualizados."
     }
 } -StepName "Atualizar comandos"
@@ -86,9 +87,9 @@ Invoke-Safe {
     $errors = @()
     if (-not (Test-Path "$KILO_GLOBAL_DIR\kilo.jsonc")) { $errors += "kilo.jsonc ausente" }
     if (-not (Test-Path "$KILO_GLOBAL_DIR\GLOBAL_EXECUTION_PROTOCOL.md")) { $errors += "Protocolo ausente" }
-    $agentCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
+    $agentCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
     if ($agentCount -eq 0) { $errors += "Nenhum agente encontrado" }
-    $commandCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
+    $commandCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
     if ($commandCount -eq 0) { $errors += "Nenhum comando encontrado" }
 
     if ($errors.Count -gt 0) {

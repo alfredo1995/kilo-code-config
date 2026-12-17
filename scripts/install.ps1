@@ -25,7 +25,8 @@ function Invoke-Safe {
         Write-Host "  [OK] $StepName concluído." -ForegroundColor Green
     }
     catch {
-        Write-Host "  [ERRO] Falha em $StepName: $_" -ForegroundColor Red
+        $errMsg = $_.Exception.Message
+        Write-Host ("  [ERRO] Falha em " + $StepName + ": " + $errMsg) -ForegroundColor Red
         throw
     }
 }
@@ -110,13 +111,13 @@ Invoke-Safe {
 
 # 8. Verificar agentes
 Invoke-Safe {
-    $agentCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\agent\*.md").Count
+    $agentCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "    $agentCount agentes especializados instalados."
 } -StepName "Validar agentes"
 
 # 9. Verificar comandos
 Invoke-Safe {
-    $commandCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\command\*.md").Count
+    $commandCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "    $commandCount comandos globais instalados."
 } -StepName "Validar comandos"
 

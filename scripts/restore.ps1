@@ -15,7 +15,8 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Se nenhum backup especificado, listar backups disponíveis
-$backupName = $args[0] if ($args.Count -gt 0) else $null
+$backupName = $null
+if ($args.Count -gt 0) { $backupName = $args[0] }
 
 if (-not $backupName) {
     Write-Host "Backups disponíveis:" -ForegroundColor Yellow
@@ -63,7 +64,7 @@ if (Test-Path "$BACKUP_DIR\agent") {
         New-Item -ItemType Directory -Path "$KILO_GLOBAL_DIR\agent" -Force | Out-Null
     }
     Copy-Item -LiteralPath "$BACKUP_DIR\agent\*" -Destination "$KILO_GLOBAL_DIR\agent\" -Recurse -Force
-    $agentCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\agent\*.md").Count
+    $agentCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "  [OK] $agentCount agentes restaurados." -ForegroundColor Green
 }
 
@@ -73,7 +74,7 @@ if (Test-Path "$BACKUP_DIR\command") {
         New-Item -ItemType Directory -Path "$KILO_GLOBAL_DIR\command" -Force | Out-Null
     }
     Copy-Item -LiteralPath "$BACKUP_DIR\command\*" -Destination "$KILO_GLOBAL_DIR\command\" -Recurse -Force
-    $commandCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\command\*.md").Count
+    $commandCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host "  [OK] $commandCount comandos restaurados." -ForegroundColor Green
 }
 

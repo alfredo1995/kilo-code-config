@@ -10,7 +10,8 @@ $SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $KILO_GLOBAL_DIR = "$env:USERPROFILE\.config\kilo"
 $KILO_CONFIG_REPO = "$SCRIPT_DIR\.."
 
-$direction = $args[0] if ($args.Count -gt 0) else "both"
+$direction = "both"
+if ($args.Count -gt 0) { $direction = $args[0] }
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  KILO CODE GLOBAL CONFIGURATION SYNC" -ForegroundColor Cyan
@@ -27,7 +28,8 @@ function Invoke-Safe {
         Write-Host "  [OK] $StepName concluído." -ForegroundColor Green
     }
     catch {
-        Write-Host "  [ERRO] Falha em $StepName: $_" -ForegroundColor Red
+        $errMsg = $_.Exception.Message
+        Write-Host ("  [ERRO] Falha em " + $StepName + ": " + $errMsg) -ForegroundColor Red
     }
 }
 
@@ -113,8 +115,8 @@ if ($direction -in @("local-to-repo", "both")) {
 
 # Verificar integridade após sincronização
 Invoke-Safe {
-    $agentCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
-    $commandCount = (Get-ChildItem -LiteralPath "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
+    $agentCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\agent\*.md" -ErrorAction SilentlyContinue).Count
+    $commandCount = (Get-ChildItem -Path "$KILO_GLOBAL_DIR\command\*.md" -ErrorAction SilentlyContinue).Count
     Write-Host ""
     Write-Host "  Integridade: $agentCount agentes, $commandCount comandos no diretório global." -ForegroundColor Green
 } -StepName "Verificar integridade pós-sincronização"
