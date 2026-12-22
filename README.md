@@ -1,4 +1,4 @@
-# Kilo Code Setup 2.0
+# Instalador de configuração global do Kilo Code para Windows 10/11 x64, executável: KiloCode-Setup.exe.
 
 <img width="995" height="701" alt="image" src="https://github.com/user-attachments/assets/0078c763-0641-44cf-b805-8385c386418b" />
 
