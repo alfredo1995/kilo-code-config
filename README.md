@@ -1,4 +1,4 @@
-# Kilo Code global setup installer for Windows 10/11 x64, executable: **`KiloCode-Setup.exe`**.
+# Kilo Code Global Setup Installer for Windows 10/11 x64
 
 <img width="1440" height="857" alt="image" src="https://github.com/user-attachments/assets/5fead2fa-77c0-489e-bedd-8a05334be4d9" />
 
