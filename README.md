@@ -1,5 +1,8 @@
 # Kilo Code Setup 2.0
 
+<img width="995" height="701" alt="image" src="https://github.com/user-attachments/assets/0078c763-0641-44cf-b805-8385c386418b" />
+
+
 Instalador desktop nativo, portátil e autossuficiente para **Windows 10/11 x64**, distribuído como um único arquivo executável: **`KiloCode-Setup.exe`**.
 
 Sem servidor web, sem localhost, sem dependências externas e sem envio de credenciais para fora do computador.
