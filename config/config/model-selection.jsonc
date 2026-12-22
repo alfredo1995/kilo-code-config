@@ -1,0 +1,127 @@
+{
+  "$schema": "https://kilo.ai/config.json",
+  "comment": "Configuração inteligente de modelos gratuitos — seleção dinâmica por tipo de tarefa",
+  "primary_model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "small_model": "kilo/kilo-auto/free",
+  "model_selection": {
+    "default": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "high",
+      "reasoning": "Modelo principal — melhor custo-benefício para tarefas gerais de engenharia de software"
+    },
+    "code_implementation": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "none",
+      "reasoning": "Nemotron 3 Ultra para implementação de código — alta capacidade de programação"
+    },
+    "code_review": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "high",
+      "reasoning": "Nemotron 3 Ultra (high) para revisão de código — raciocínio profundo"
+    },
+    "architecture": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "high",
+      "reasoning": "Nemotron 3 Ultra (high) para arquitetura — análise estratégica complexa"
+    },
+    "fast_response": {
+      "model": "kilo/nvidia/nemotron-3.5-lightning:free",
+      "variant": "instant",
+      "reasoning": "Nemotron 3.5 Lightning — resposta rápida para tarefas simples"
+    },
+    "vision_screenshot": {
+      "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "variant": "instant",
+      "reasoning": "Nemotron 3.5 Super VL — análise de imagens e screenshots"
+    },
+    "planning": {
+      "model": "kilo/z.ai/glm-5.3:free",
+      "variant": "low",
+      "reasoning": "GLM 5.3 — planejamento estratégico (fallback se rate-limited)"
+    },
+    "simple_task": {
+      "model": "kilo/kilo-auto/free",
+      "variant": null,
+      "reasoning": "Kilo Auto Free — tarefas simples e compactação de contexto"
+    },
+    "tool_calling": {
+      "model": "kilo/recursive/flint-1.1:free",
+      "variant": "thinking",
+      "reasoning": "Flint 1.1 — chamadas de ferramentas com raciocínio"
+    },
+    "database": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "none",
+      "reasoning": "Nemotron 3 Ultra para design e otimização de banco de dados"
+    },
+    "security_audit": {
+      "model": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "variant": "high",
+      "reasoning": "Nemotron 3 Ultra (high) para auditoria de segurança"
+    }
+  },
+  "fallback_chain": [
+    {
+      "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "variant": "instant",
+      "condition": "primary_unavailable"
+    },
+    {
+      "model": "kilo/nvidia/nemotron-3.5-lightning:free",
+      "variant": "instant",
+      "condition": "primary_unavailable"
+    },
+    {
+      "model": "kilo/z.ai/glm-5.3:free",
+      "variant": "low",
+      "condition": "primary_unavailable"
+    },
+    {
+      "model": "kilo/upstage/solar-mini-4.5:free",
+      "variant": "medium",
+      "condition": "primary_unavailable"
+    },
+    {
+      "model": "kilo/recursive/flint-1.1:free",
+      "variant": "thinking",
+      "condition": "primary_unavailable"
+    },
+    {
+      "model": "kilo/scaledown/toolcall:free",
+      "variant": null,
+      "condition": "primary_unavailable"
+    }
+  ],
+  "rate_limit_handling": {
+    "detect": true,
+    "retry_after_seconds": 30,
+    "max_retries": 3,
+    "switch_to_fallback": true,
+    "block_paid_models": true
+  },
+  "cost_control": {
+    "max_daily_cost_brl": 0.00,
+    "block_paid_models": true,
+    "prefer_free_tier": true,
+    "monitor_consumption": true
+  },
+  "models_available": {
+    "free": [
+      "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "kilo/nvidia/nemotron-3.5-lightning:free",
+      "kilo/z.ai/glm-5.3:free",
+      "kilo/upstage/solar-mini-4.5:free",
+      "kilo/recursive/flint-1.1:free",
+      "kilo/scaledown/toolcall:free",
+      "kilo/kilo-auto/free"
+    ],
+    "blocked_paid": [
+      "claude-3.5-sonnet",
+      "gpt-4o",
+      "gemini-1.5-pro",
+      "llama-3.1-405b",
+      "qwen-2.5-72b"
+    ]
+  }
+}
