@@ -68,4 +68,22 @@ gh release create v2.0.0 dist\KiloCode-Setup.exe dist\KiloCode-Setup.exe.sha256 
 
 ## Licença
 
+## Powered by Kilo Code
+
+This project is built around [Kilo Code](https://github.com/Kilo-Org/kilocode), an open-source AI-powered coding assistant for Visual Studio Code.
+
+Kilo Code Setup extends the developer experience by providing a native Windows installer, automated environment configuration, specialized AI agents, MCP integrations, diagnostics and portable backups.
+
+### Official Kilo Code Resources
+
+- [Official Website](https://kilocode.ai/)
+- [GitHub Repository](https://github.com/Kilo-Org/kilocode)
+- [Documentation](https://kilocode.ai/docs)
+
+### Acknowledgments
+
+Special thanks to @Kilo-Org and the entire Kilo Code open-source community for building and maintaining an AI-powered development ecosystem.
+
+This is an independent, community-driven project. It is not officially affiliated with, endorsed by or maintained by the Kilo Code team.
+
 MIT
