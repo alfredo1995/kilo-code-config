@@ -1,6 +1,6 @@
-// KiloCodeSetup.cs — Kilo Code Setup 2.0 (Aplicativo Desktop Nativo Windows Forms)
-// Compativel com C# 5.0 / .NET Framework 4.x (csc.exe integrado no Windows 10/11 x64)
-// Sem dependencias externas, sem servidor web, sem localhost, sem envio de dados externos.
+// KiloCodeSetup.cs — Kilo Code Setup 2.0 (Native Windows Forms Desktop App)
+// Compatible with C# 5.0 / .NET Framework 4.x (built-in csc.exe on Windows 10/11 x64)
+// Zero external dependencies, zero web server, zero localhost, zero outbound credential transfer.
 
 using System;
 using System.Collections.Generic;
@@ -42,8 +42,8 @@ namespace KiloCodeSetup
                 if (string.IsNullOrEmpty(tempDir))
                 {
                     MessageBox.Show(
-                        "Falha ao extrair os recursos embutidos do instalador.",
-                        "Kilo Code Setup 2.0 - Erro",
+                        "Failed to extract embedded installer resources.",
+                        "Kilo Code Setup 2.0 - Error",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                     return 1;
@@ -55,8 +55,8 @@ namespace KiloCodeSetup
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "Erro fatal: " + ex.Message,
-                    "Kilo Code Setup 2.0 - Erro",
+                    "Fatal error: " + ex.Message,
+                    "Kilo Code Setup 2.0 - Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 return 1;
@@ -81,7 +81,7 @@ namespace KiloCodeSetup
                 {
                     if (zipStream == null)
                     {
-                        throw new Exception("Recurso embutido config.zip nao encontrado no executavel.");
+                        throw new Exception("Embedded resource config.zip not found in executable.");
                     }
 
                     using (ZipArchive archive = new ZipArchive(zipStream, ZipArchiveMode.Read))
@@ -93,7 +93,7 @@ namespace KiloCodeSetup
 
                             if (!destPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
                             {
-                                throw new Exception("Caminho invalido no pacote embutido: " + entry.FullName);
+                                throw new Exception("Invalid path in embedded archive: " + entry.FullName);
                             }
 
                             if (string.IsNullOrEmpty(entry.Name))
@@ -113,7 +113,7 @@ namespace KiloCodeSetup
                     }
                 }
 
-                // Edicao pessoal opcional (somente quando compilada com -PersonalBackupEnc)
+                // Optional personal edition (only when compiled with -PersonalBackupEnc)
                 using (Stream encStream = asm.GetManifestResourceStream("backup.enc"))
                 {
                     if (encStream != null)
@@ -156,7 +156,6 @@ namespace KiloCodeSetup
         private readonly string _backupRoot;
 
         private readonly Color _navy = Color.FromArgb(0, 51, 102);
-        private readonly Color _navyDark = Color.FromArgb(0, 34, 68);
         private readonly Color _accent = Color.FromArgb(0, 120, 215);
         private readonly Color _bgLight = Color.FromArgb(243, 244, 246);
         private readonly Color _okGreen = Color.FromArgb(21, 128, 61);
@@ -199,7 +198,7 @@ namespace KiloCodeSetup
         private ListBox _lstBackups;
         private Label _lblBackupCount;
 
-        // Tab 4: Doctor
+        // Tab 4: Diagnostics
         private CheckBox _chkDoctorHandshake;
         private ListView _doctorList;
         private Label _lblDoctorTotals;
@@ -228,10 +227,10 @@ namespace KiloCodeSetup
 
         private async void MainForm_Shown(object sender, EventArgs e)
         {
-            Log("Kilo Code Setup 2.0 iniciado (modo desktop nativo offline-ready).");
+            Log("Kilo Code Setup 2.0 started (native offline-ready desktop mode).");
             if (_hasEmbeddedBackup)
             {
-                Log("[INFO] Edicao pessoal detectada: backup.enc criptografado embutido disponivel.");
+                Log("[INFO] Personal edition detected: embedded encrypted backup.enc available.");
             }
             RefreshBackupList();
             await RunDetectionAsync();
@@ -239,7 +238,7 @@ namespace KiloCodeSetup
 
         private void InitializeUI()
         {
-            this.Text = "Kilo Code Setup 2.0 — Instalador e Gerenciador (Windows x64)";
+            this.Text = "Kilo Code Setup 2.0 — Installer and Manager (Windows x64)";
             this.Size = new Size(1020, 720);
             this.MinimumSize = new Size(880, 620);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -272,8 +271,8 @@ namespace KiloCodeSetup
             header.Controls.Add(lblTitle);
 
             Label lblSubtitle = new Label();
-            lblSubtitle.Text = "Instalador portatil, autossuficiente e seguro para Windows 10/11 x64"
-                + (_hasEmbeddedBackup ? "  •  Edicao Pessoal" : "  •  Edicao Generica");
+            lblSubtitle.Text = "Portable, self-contained, and secure installer for Windows 10/11 x64"
+                + (_hasEmbeddedBackup ? "  •  Personal Edition" : "  •  Generic Edition");
             lblSubtitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Regular);
             lblSubtitle.ForeColor = Color.FromArgb(200, 220, 240);
             lblSubtitle.AutoSize = true;
@@ -281,7 +280,7 @@ namespace KiloCodeSetup
             header.Controls.Add(lblSubtitle);
 
             _btnOpenVsCode = new Button();
-            _btnOpenVsCode.Text = "Abrir VS Code";
+            _btnOpenVsCode.Text = "Open VS Code";
             _btnOpenVsCode.Size = new Size(124, 30);
             _btnOpenVsCode.Location = new Point(header.Width - 144, 19);
             _btnOpenVsCode.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -295,7 +294,7 @@ namespace KiloCodeSetup
             header.Controls.Add(_btnOpenVsCode);
 
             Label lblAdmin = new Label();
-            lblAdmin.Text = _isAdmin ? "Administrador" : "Usuario padrao";
+            lblAdmin.Text = _isAdmin ? "Administrator" : "Standard user";
             lblAdmin.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
             lblAdmin.ForeColor = _isAdmin ? Color.FromArgb(187, 247, 208) : Color.FromArgb(254, 243, 199);
             lblAdmin.AutoSize = true;
@@ -346,14 +345,14 @@ namespace KiloCodeSetup
             footerLayout.Padding = new Padding(0, 6, 0, 0);
 
             _statusLabel = new Label();
-            _statusLabel.Text = "Pronto. Selecione uma aba e clique em Executar.";
+            _statusLabel.Text = "Ready. Select a tab and click Run.";
             _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
             _statusLabel.Dock = DockStyle.Fill;
             _statusLabel.ForeColor = Color.FromArgb(55, 65, 81);
             footerLayout.Controls.Add(_statusLabel, 0, 0);
 
             _btnClearLog = new Button();
-            _btnClearLog.Text = "Limpar Log";
+            _btnClearLog.Text = "Clear Log";
             _btnClearLog.Dock = DockStyle.Fill;
             _btnClearLog.Margin = new Padding(4, 2, 2, 2);
             _btnClearLog.FlatStyle = FlatStyle.Flat;
@@ -363,7 +362,7 @@ namespace KiloCodeSetup
             footerLayout.Controls.Add(_btnClearLog, 1, 0);
 
             _btnCancel = new Button();
-            _btnCancel.Text = "Cancelar";
+            _btnCancel.Text = "Cancel";
             _btnCancel.Dock = DockStyle.Fill;
             _btnCancel.Margin = new Padding(2, 2, 2, 2);
             _btnCancel.FlatStyle = FlatStyle.Flat;
@@ -374,7 +373,7 @@ namespace KiloCodeSetup
             footerLayout.Controls.Add(_btnCancel, 2, 0);
 
             _btnRun = new Button();
-            _btnRun.Text = "Executar";
+            _btnRun.Text = "Run";
             _btnRun.Dock = DockStyle.Fill;
             _btnRun.Margin = new Padding(4, 2, 0, 2);
             _btnRun.BackColor = _accent;
@@ -444,7 +443,7 @@ namespace KiloCodeSetup
 
         private void CreateWelcomeTab()
         {
-            TabPage tab = new TabPage("Bem-vindo & Deteccao");
+            TabPage tab = new TabPage("Welcome & Detection");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -461,10 +460,10 @@ namespace KiloCodeSetup
             kpis.ColumnCount = 4;
             kpis.RowCount = 1;
             for (int i = 0; i < 4; i++) kpis.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            kpis.Controls.Add(CreateKpiCard("Agentes no Pacote", out _kpiAgents), 0, 0);
-            kpis.Controls.Add(CreateKpiCard("Comandos Globais", out _kpiCommands), 1, 0);
-            kpis.Controls.Add(CreateKpiCard("Servidores MCP", out _kpiMcps), 2, 0);
-            kpis.Controls.Add(CreateKpiCard("Politica de Custo", out _kpiCost), 3, 0);
+            kpis.Controls.Add(CreateKpiCard("Agents in Package", out _kpiAgents), 0, 0);
+            kpis.Controls.Add(CreateKpiCard("Global Commands", out _kpiCommands), 1, 0);
+            kpis.Controls.Add(CreateKpiCard("MCP Servers", out _kpiMcps), 2, 0);
+            kpis.Controls.Add(CreateKpiCard("Cost Policy", out _kpiCost), 3, 0);
             layout.Controls.Add(kpis, 0, 0);
 
             _envSummaryLabel = new Label();
@@ -473,7 +472,7 @@ namespace KiloCodeSetup
             _envSummaryLabel.BorderStyle = BorderStyle.FixedSingle;
             _envSummaryLabel.Padding = new Padding(10, 8, 10, 8);
             _envSummaryLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _envSummaryLabel.Text = "Aguardando deteccao do ambiente Windows...";
+            _envSummaryLabel.Text = "Waiting for Windows environment detection...";
             layout.Controls.Add(_envSummaryLabel, 0, 1);
 
             _detectList = new ListView();
@@ -482,9 +481,9 @@ namespace KiloCodeSetup
             _detectList.FullRowSelect = true;
             _detectList.GridLines = true;
             _detectList.BackColor = Color.White;
-            _detectList.Columns.Add("Componente", 240);
+            _detectList.Columns.Add("Component", 240);
             _detectList.Columns.Add("Status", 120);
-            _detectList.Columns.Add("Detalhes", 560);
+            _detectList.Columns.Add("Details", 560);
             layout.Controls.Add(_detectList, 0, 2);
 
             tab.Controls.Add(layout);
@@ -493,7 +492,7 @@ namespace KiloCodeSetup
 
         private void CreateInstallTab()
         {
-            TabPage tab = new TabPage("Instalacao Completa");
+            TabPage tab = new TabPage("Full Installation");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -505,7 +504,7 @@ namespace KiloCodeSetup
 
             int y = 16;
             Label hdr = new Label();
-            hdr.Text = "Configuracao da Instalacao Completa (Windows 10/11 x64)";
+            hdr.Text = "Full Installation Settings (Windows 10/11 x64)";
             hdr.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             hdr.ForeColor = _navy;
             hdr.AutoSize = true;
@@ -514,8 +513,8 @@ namespace KiloCodeSetup
             y += 30;
 
             Label desc = new Label();
-            desc.Text = "Todos os scripts, 20 agentes, 6 comandos, protocolo global, kilo.jsonc e model-selection.jsonc estao embutidos neste executavel.\n"
-                + "Um backup automatico sera criado antes de alterar qualquer configuracao existente.";
+            desc.Text = "All scripts, 20 agents, 6 commands, global protocol, kilo.jsonc, and model-selection.jsonc are embedded inside this executable.\n"
+                + "An automatic backup is created before modifying any existing configuration.";
             desc.ForeColor = Color.FromArgb(75, 85, 99);
             desc.Size = new Size(900, 38);
             desc.Location = new Point(18, y);
@@ -523,21 +522,21 @@ namespace KiloCodeSetup
             y += 46;
 
             _chkSkipDeps = new CheckBox();
-            _chkSkipDeps.Text = "Pular instalacao de dependencias CLI (Node.js, Git, GitHub CLI, Python, Wrangler)";
+            _chkSkipDeps.Text = "Skip CLI dependency installation (Node.js, Git, GitHub CLI, Python, Wrangler)";
             _chkSkipDeps.AutoSize = true;
             _chkSkipDeps.Location = new Point(18, y);
             card.Controls.Add(_chkSkipDeps);
             y += 28;
 
             _chkSkipVsCode = new CheckBox();
-            _chkSkipVsCode.Text = "Pular instalacao do VS Code e da extensao kilocode.kilo-code";
+            _chkSkipVsCode.Text = "Skip VS Code and kilocode.kilo-code extension installation";
             _chkSkipVsCode.AutoSize = true;
             _chkSkipVsCode.Location = new Point(18, y);
             card.Controls.Add(_chkSkipVsCode);
             y += 28;
 
             _chkIncludeDocker = new CheckBox();
-            _chkIncludeDocker.Text = "Incluir Docker Desktop via WinGet (opcional — requer reinicializacao e ~1 GB)";
+            _chkIncludeDocker.Text = "Include Docker Desktop via WinGet (optional — requires reboot and ~1 GB)";
             _chkIncludeDocker.AutoSize = true;
             _chkIncludeDocker.Location = new Point(18, y);
             card.Controls.Add(_chkIncludeDocker);
@@ -545,8 +544,8 @@ namespace KiloCodeSetup
 
             _chkRestorePersonal = new CheckBox();
             _chkRestorePersonal.Text = _hasEmbeddedBackup
-                ? "Restaurar credenciais do backup.enc pessoal embutido (solicitara senha mestra)"
-                : "Edicao generica: nenhum backup de credenciais esta embutido neste executavel";
+                ? "Restore credentials from embedded personal backup.enc (will prompt for master password)"
+                : "Generic edition: no credential backup is embedded in this executable";
             _chkRestorePersonal.Enabled = _hasEmbeddedBackup;
             _chkRestorePersonal.Checked = _hasEmbeddedBackup;
             _chkRestorePersonal.AutoSize = true;
@@ -555,7 +554,7 @@ namespace KiloCodeSetup
             y += 38;
 
             Label lblFs = new Label();
-            lblFs.Text = "Diretorio autorizado para o Filesystem MCP (menor privilegio):";
+            lblFs.Text = "Authorized directory for Filesystem MCP (least privilege):";
             lblFs.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblFs.AutoSize = true;
             lblFs.Location = new Point(18, y);
@@ -569,7 +568,7 @@ namespace KiloCodeSetup
             card.Controls.Add(_txtFsRoot);
 
             Button btnBrowseFs = new Button();
-            btnBrowseFs.Text = "Procurar...";
+            btnBrowseFs.Text = "Browse...";
             btnBrowseFs.Size = new Size(100, 26);
             btnBrowseFs.Location = new Point(546, y - 1);
             btnBrowseFs.Click += delegate
@@ -587,8 +586,8 @@ namespace KiloCodeSetup
             y += 42;
 
             _lblInstallSummary = new Label();
-            _lblInstallSummary.Text = "Clique em 'Executar' no rodape para iniciar a instalacao completa.\n"
-                + "O progresso real sera atualizado a cada etapa concluida por scripts\\install.ps1.";
+            _lblInstallSummary.Text = "Click 'Install' in the footer to start the full installation.\n"
+                + "Real-time progress will update as each step completes in scripts\\install.ps1.";
             _lblInstallSummary.ForeColor = _navy;
             _lblInstallSummary.BackColor = Color.FromArgb(230, 240, 250);
             _lblInstallSummary.BorderStyle = BorderStyle.FixedSingle;
@@ -604,7 +603,7 @@ namespace KiloCodeSetup
 
         private void CreateRepairTab()
         {
-            TabPage tab = new TabPage("Reparacao & Atualizacao");
+            TabPage tab = new TabPage("Repair & Update");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -616,7 +615,7 @@ namespace KiloCodeSetup
 
             int y = 16;
             Label hdr = new Label();
-            hdr.Text = "Reparacao, Atualizacao e Reinstalacao Segura";
+            hdr.Text = "Repair, Update, and Safe Reinstallation";
             hdr.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             hdr.ForeColor = _navy;
             hdr.AutoSize = true;
@@ -625,7 +624,7 @@ namespace KiloCodeSetup
             y += 34;
 
             _rbRepairUpdate = new RadioButton();
-            _rbRepairUpdate.Text = "Atualizar configuracoes globais (update.ps1) — preserva credenciais e cria backup antes";
+            _rbRepairUpdate.Text = "Update global configs (update.ps1) — preserves credentials and creates a backup first";
             _rbRepairUpdate.Checked = true;
             _rbRepairUpdate.AutoSize = true;
             _rbRepairUpdate.Location = new Point(18, y);
@@ -633,21 +632,21 @@ namespace KiloCodeSetup
             y += 30;
 
             _rbRepairReinstall = new RadioButton();
-            _rbRepairReinstall.Text = "Reparacao completa (reexecuta install.ps1 de forma idempotente + validacao)";
+            _rbRepairReinstall.Text = "Full repair (re-runs install.ps1 idempotently + validation)";
             _rbRepairReinstall.AutoSize = true;
             _rbRepairReinstall.Location = new Point(18, y);
             card.Controls.Add(_rbRepairReinstall);
             y += 30;
 
             _rbRepairSyncLocal = new RadioButton();
-            _rbRepairSyncLocal.Text = "Sincronizar somente arquivos ausentes/corrompidos e executar diagnostico rapido";
+            _rbRepairSyncLocal.Text = "Sync missing or corrupted files only and run quick diagnostics";
             _rbRepairSyncLocal.AutoSize = true;
             _rbRepairSyncLocal.Location = new Point(18, y);
             card.Controls.Add(_rbRepairSyncLocal);
             y += 42;
 
             _lblRepairStatus = new Label();
-            _lblRepairStatus.Text = "Nenhuma verificacao de reparo executada nesta sessao.";
+            _lblRepairStatus.Text = "No repair check has been run in this session.";
             _lblRepairStatus.ForeColor = Color.FromArgb(55, 65, 81);
             _lblRepairStatus.BackColor = Color.FromArgb(249, 250, 251);
             _lblRepairStatus.BorderStyle = BorderStyle.FixedSingle;
@@ -663,7 +662,7 @@ namespace KiloCodeSetup
 
         private void CreateBackupTab()
         {
-            TabPage tab = new TabPage("Backup & Restauracao");
+            TabPage tab = new TabPage("Backup & Restore");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -684,13 +683,13 @@ namespace KiloCodeSetup
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             _chkBackupIncludeSecrets = new CheckBox();
-            _chkBackupIncludeSecrets.Text = "Incluir .env.local em texto puro (nao recomendado — prefira a aba Credenciais KENC2)";
+            _chkBackupIncludeSecrets.Text = "Include plaintext .env.local (not recommended — prefer the Credentials KENC2 tab)";
             _chkBackupIncludeSecrets.Dock = DockStyle.Fill;
             layout.Controls.Add(_chkBackupIncludeSecrets, 0, 0);
             layout.SetColumnSpan(_chkBackupIncludeSecrets, 2);
 
             _lblBackupCount = new Label();
-            _lblBackupCount.Text = "Backups encontrados em %USERPROFILE%\\.config\\kilo\\backups:";
+            _lblBackupCount.Text = "Backups found in %USERPROFILE%\\.config\\kilo\\backups:";
             _lblBackupCount.Dock = DockStyle.Fill;
             _lblBackupCount.TextAlign = ContentAlignment.MiddleLeft;
             _lblBackupCount.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
@@ -708,19 +707,19 @@ namespace KiloCodeSetup
             buttons.FlowDirection = FlowDirection.TopDown;
             buttons.Padding = new Padding(8, 0, 0, 0);
 
-            Button btnCreate = MakeSideButton("Criar Backup Agora");
+            Button btnCreate = MakeSideButton("Create Backup Now");
             btnCreate.Click += async delegate { await RunBackupAsync(); };
             buttons.Controls.Add(btnCreate);
 
-            Button btnRestore = MakeSideButton("Restaurar Selecionado");
+            Button btnRestore = MakeSideButton("Restore Selected");
             btnRestore.Click += async delegate { await RunRestoreSelectedAsync(); };
             buttons.Controls.Add(btnRestore);
 
-            Button btnRefresh = MakeSideButton("Atualizar Lista");
+            Button btnRefresh = MakeSideButton("Refresh List");
             btnRefresh.Click += delegate { RefreshBackupList(); };
             buttons.Controls.Add(btnRefresh);
 
-            Button btnOpenDir = MakeSideButton("Abrir Pasta Backups");
+            Button btnOpenDir = MakeSideButton("Open Backups Folder");
             btnOpenDir.Click += delegate
             {
                 try
@@ -728,7 +727,7 @@ namespace KiloCodeSetup
                     if (!Directory.Exists(_backupRoot)) Directory.CreateDirectory(_backupRoot);
                     Process.Start(new ProcessStartInfo("explorer.exe", "\"" + _backupRoot + "\"") { UseShellExecute = true });
                 }
-                catch (Exception ex) { Log("[ERRO] " + ex.Message); }
+                catch (Exception ex) { Log("[ERROR] " + ex.Message); }
             };
             buttons.Controls.Add(btnOpenDir);
 
@@ -740,7 +739,7 @@ namespace KiloCodeSetup
 
         private void CreateDoctorTab()
         {
-            TabPage tab = new TabPage("Diagnostico (Doctor)");
+            TabPage tab = new TabPage("Diagnostics (Doctor)");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -758,14 +757,14 @@ namespace KiloCodeSetup
             topBar.BorderStyle = BorderStyle.FixedSingle;
 
             _chkDoctorHandshake = new CheckBox();
-            _chkDoctorHandshake.Text = "Executar handshake real JSON-RPC MCP (initialize + tools/list com timeout)";
+            _chkDoctorHandshake.Text = "Run real JSON-RPC MCP handshake (initialize + tools/list with timeout)";
             _chkDoctorHandshake.Checked = true;
             _chkDoctorHandshake.AutoSize = true;
             _chkDoctorHandshake.Location = new Point(10, 8);
             topBar.Controls.Add(_chkDoctorHandshake);
 
             _lblDoctorTotals = new Label();
-            _lblDoctorTotals.Text = "Aguardando execucao...";
+            _lblDoctorTotals.Text = "Waiting to run...";
             _lblDoctorTotals.AutoSize = true;
             _lblDoctorTotals.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _lblDoctorTotals.Location = new Point(topBar.Width - 260, 10);
@@ -782,8 +781,8 @@ namespace KiloCodeSetup
             _doctorList.GridLines = true;
             _doctorList.BackColor = Color.White;
             _doctorList.Columns.Add("Status", 100);
-            _doctorList.Columns.Add("Componente", 260);
-            _doctorList.Columns.Add("Detalhes / Correcao", 580);
+            _doctorList.Columns.Add("Component", 260);
+            _doctorList.Columns.Add("Details / Fix", 580);
             layout.Controls.Add(_doctorList, 0, 1);
 
             tab.Controls.Add(layout);
@@ -792,7 +791,7 @@ namespace KiloCodeSetup
 
         private void CreateCredentialsTab()
         {
-            TabPage tab = new TabPage("Credenciais (KENC2)");
+            TabPage tab = new TabPage("Credentials (KENC2)");
             tab.BackColor = _bgLight;
             tab.Padding = new Padding(14);
 
@@ -817,8 +816,8 @@ namespace KiloCodeSetup
             _lblCredEdition.BorderStyle = BorderStyle.FixedSingle;
             _lblCredEdition.Padding = new Padding(8, 6, 8, 6);
             _lblCredEdition.ForeColor = Color.FromArgb(120, 53, 15);
-            _lblCredEdition.Text = "Criptografia autenticada KENC2 (AES-256-CBC + HMAC-SHA256 + PBKDF2 100k). "
-                + "Processamento 100% local — nenhuma credencial e enviada para servidores externos ou linha de comando.";
+            _lblCredEdition.Text = "Authenticated KENC2 encryption (AES-256-CBC + HMAC-SHA256 + PBKDF2 100k). "
+                + "100% local processing — no credentials are sent to external servers or passed on the command line.";
             layout.Controls.Add(_lblCredEdition, 0, 0);
             layout.SetColumnSpan(_lblCredEdition, 2);
 
@@ -827,8 +826,8 @@ namespace KiloCodeSetup
             _credList.View = View.Details;
             _credList.FullRowSelect = true;
             _credList.GridLines = true;
-            _credList.Columns.Add("Variavel / Origem", 260);
-            _credList.Columns.Add("Status (Mascarado)", 340);
+            _credList.Columns.Add("Variable / Source", 260);
+            _credList.Columns.Add("Status (Masked)", 340);
             layout.Controls.Add(_credList, 0, 1);
 
             FlowLayoutPanel buttons = new FlowLayoutPanel();
@@ -836,25 +835,25 @@ namespace KiloCodeSetup
             buttons.FlowDirection = FlowDirection.TopDown;
             buttons.Padding = new Padding(8, 4, 0, 0);
 
-            Button btnList = MakeSideButton("Listar Detectadas");
+            Button btnList = MakeSideButton("List Detected");
             btnList.Click += async delegate { await RunCredsCommandAsync("list"); };
             buttons.Controls.Add(btnList);
 
-            Button btnValidate = MakeSideButton("Validar MCPs Auth");
+            Button btnValidate = MakeSideButton("Validate Auth MCPs");
             btnValidate.Click += async delegate { await RunCredsCommandAsync("validate"); };
             buttons.Controls.Add(btnValidate);
 
-            Button btnBackupEnc = MakeSideButton("Gerar Backup .enc");
+            Button btnBackupEnc = MakeSideButton("Create .enc Backup");
             btnBackupEnc.Click += async delegate { await RunEncryptedBackupAsync(); };
             buttons.Controls.Add(btnBackupEnc);
 
-            Button btnRestoreEnc = MakeSideButton("Restaurar Arquivo .enc");
+            Button btnRestoreEnc = MakeSideButton("Restore .enc File");
             btnRestoreEnc.Click += async delegate { await RunEncryptedRestoreAsync(null); };
             buttons.Controls.Add(btnRestoreEnc);
 
             if (_hasEmbeddedBackup)
             {
-                Button btnRestoreEmbedded = MakeSideButton("Restaurar Embutido");
+                Button btnRestoreEmbedded = MakeSideButton("Restore Embedded");
                 btnRestoreEmbedded.BackColor = _navy;
                 btnRestoreEmbedded.ForeColor = Color.White;
                 btnRestoreEmbedded.Click += async delegate
@@ -894,13 +893,13 @@ namespace KiloCodeSetup
             if (_btnRun == null) return;
             switch (_tabControl.SelectedIndex)
             {
-                case 0: _btnRun.Text = "Detectar"; break;
-                case 1: _btnRun.Text = "Instalar"; break;
-                case 2: _btnRun.Text = "Reparar"; break;
-                case 3: _btnRun.Text = "Criar Backup"; break;
-                case 4: _btnRun.Text = "Diagnosticar"; break;
-                case 5: _btnRun.Text = "Listar"; break;
-                default: _btnRun.Text = "Executar"; break;
+                case 0: _btnRun.Text = "Detect"; break;
+                case 1: _btnRun.Text = "Install"; break;
+                case 2: _btnRun.Text = "Repair"; break;
+                case 3: _btnRun.Text = "Create Backup"; break;
+                case 4: _btnRun.Text = "Diagnose"; break;
+                case 5: _btnRun.Text = "List"; break;
+                default: _btnRun.Text = "Run"; break;
             }
         }
 
@@ -912,7 +911,7 @@ namespace KiloCodeSetup
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Nao foi possivel abrir o VS Code: " + ex.Message, "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Unable to open VS Code: " + ex.Message, "Notice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -928,7 +927,7 @@ namespace KiloCodeSetup
                     psi.CreateNoWindow = true;
                     psi.UseShellExecute = false;
                     Process.Start(psi);
-                    Log("[INFO] Operacao cancelada pelo usuario.");
+                    Log("[INFO] Operation canceled by user.");
                 }
             }
             catch { }
@@ -984,7 +983,7 @@ namespace KiloCodeSetup
 
         private async Task RunDetectionAsync()
         {
-            BeginOperation("Detectando ambiente Windows real...", 10);
+            BeginOperation("Detecting local Windows environment...", 10);
             try
             {
                 int pkgAgents = CountFilesSafe(Path.Combine(_tempDir, "config", "agent"), "*.md");
@@ -994,12 +993,12 @@ namespace KiloCodeSetup
                 _kpiAgents.Text = pkgAgents.ToString();
                 _kpiCommands.Text = pkgCommands.ToString();
                 _kpiMcps.Text = pkgMcps.ToString();
-                _kpiCost.Text = "R$ 0,00";
+                _kpiCost.Text = "$0.00";
 
-                _envSummaryLabel.Text = "Usuario: " + Environment.UserName + " @ " + Environment.MachineName
+                _envSummaryLabel.Text = "User: " + Environment.UserName + " @ " + Environment.MachineName
                     + "   |   Windows: " + Environment.OSVersion.Version.ToString()
-                    + "   |   Arquitetura: " + (Environment.Is64BitOperatingSystem ? "x64" : "x86")
-                    + "   |   Privilegio: " + (_isAdmin ? "Administrador" : "Usuario padrao");
+                    + "   |   Architecture: " + (Environment.Is64BitOperatingSystem ? "x64" : "x86")
+                    + "   |   Privilege: " + (_isAdmin ? "Administrator" : "Standard user");
 
                 List<string[]> rows = await Task.Run(delegate
                 {
@@ -1009,7 +1008,7 @@ namespace KiloCodeSetup
                     {
                         string ver;
                         bool ok = ProbeCli(tool, "--version", 2500, out ver);
-                        result.Add(new string[] { "CLI: " + tool, ok ? "OK" : "AUSENTE", ok ? ver : "Nao encontrado no PATH" });
+                        result.Add(new string[] { "CLI: " + tool, ok ? "OK" : "MISSING", ok ? ver : "Not found in PATH" });
                     }
 
                     bool extOk = false;
@@ -1018,20 +1017,20 @@ namespace KiloCodeSetup
                     {
                         extOk = extOut.IndexOf("kilocode.kilo-code", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
-                    result.Add(new string[] { "Extensao kilocode.kilo-code", extOk ? "OK" : "AUSENTE", extOk ? "Instalada no VS Code" : "Sera instalada automaticamente" });
+                    result.Add(new string[] { "Extension kilocode.kilo-code", extOk ? "OK" : "MISSING", extOk ? "Installed in VS Code" : "Will be installed automatically" });
 
                     bool hasKilo = Directory.Exists(_kiloGlobalDir);
                     int localAg = CountFilesSafe(Path.Combine(_kiloGlobalDir, "agent"), "*.md");
                     int localCmd = CountFilesSafe(Path.Combine(_kiloGlobalDir, "command"), "*.md");
                     result.Add(new string[] {
-                        "Config global ~/.config/kilo",
-                        hasKilo ? "OK" : "PENDENTE",
-                        hasKilo ? (localAg + " agentes, " + localCmd + " comandos") : "Ainda nao configurado neste perfil"
+                        "Global config ~/.config/kilo",
+                        hasKilo ? "OK" : "PENDING",
+                        hasKilo ? (localAg + " agents, " + localCmd + " commands") : "Not configured for this profile yet"
                     });
 
                     string ghOut;
                     bool ghAuth = ProbeCli("gh", "auth status", 3000, out ghOut) && ghOut.IndexOf("Logged in", StringComparison.OrdinalIgnoreCase) >= 0;
-                    result.Add(new string[] { "GitHub CLI Auth", ghAuth ? "OK" : "OPCIONAL", ghAuth ? "Autenticado" : "Execute 'gh auth login' se desejar" });
+                    result.Add(new string[] { "GitHub CLI Auth", ghAuth ? "OK" : "OPTIONAL", ghAuth ? "Authenticated" : "Run 'gh auth login' if needed" });
                     return result;
                 });
 
@@ -1043,18 +1042,18 @@ namespace KiloCodeSetup
                     lvi.SubItems.Add(r[1]);
                     lvi.SubItems.Add(r[2]);
                     if (r[1] == "OK") lvi.ForeColor = _okGreen;
-                    else if (r[1] == "AUSENTE" || r[1] == "PENDENTE") lvi.ForeColor = _warnAmber;
+                    else if (r[1] == "MISSING" || r[1] == "PENDING") lvi.ForeColor = _warnAmber;
                     _detectList.Items.Add(lvi);
                 }
                 _detectList.EndUpdate();
 
-                Log("Deteccao concluida: " + rows.Count + " itens verificados no computador local.");
-                EndOperation("Deteccao concluida.", 100);
+                Log("Detection complete: " + rows.Count + " items checked on local machine.");
+                EndOperation("Detection complete.", 100);
             }
             catch (Exception ex)
             {
-                Log("[ERRO] " + ex.Message);
-                EndOperation("Erro na deteccao.", 0);
+                Log("[ERROR] " + ex.Message);
+                EndOperation("Detection error.", 0);
             }
         }
 
@@ -1063,7 +1062,7 @@ namespace KiloCodeSetup
             string scriptPath = Path.Combine(_tempDir, "scripts", "install.ps1");
             if (!File.Exists(scriptPath))
             {
-                Log("[ERRO] Script install.ps1 nao encontrado no pacote embutido.");
+                Log("[ERROR] install.ps1 not found in embedded package.");
                 return;
             }
 
@@ -1077,38 +1076,38 @@ namespace KiloCodeSetup
                 argList.Add("-FilesystemRoot \"" + fsRoot.Replace("\"", "") + "\"");
             }
 
-            BeginOperation("Executando instalacao completa...", 12);
-            Log("Iniciando scripts\\install.ps1 " + string.Join(" ", argList.ToArray()));
+            BeginOperation("Running full installation...", 12);
+            Log("Starting scripts\\install.ps1 " + string.Join(" ", argList.ToArray()));
 
             int code = await RunPowerShellScriptAsync(scriptPath, string.Join(" ", argList.ToArray()), null, null);
             if (_cancelRequested)
             {
-                EndOperation("Instalacao cancelada.", _progressBar.Value);
+                EndOperation("Installation canceled.", _progressBar.Value);
                 return;
             }
 
             if (code == 0 && _hasEmbeddedBackup && _chkRestorePersonal.Checked)
             {
-                EndOperation("Restaurando credenciais pessoais...", 90);
+                EndOperation("Restoring personal credentials...", 90);
                 await RunEncryptedRestoreAsync(Path.Combine(_tempDir, "backup.enc"));
             }
 
             RefreshBackupList();
             if (code == 0)
             {
-                _lblInstallSummary.Text = "Instalacao concluida com sucesso! Clique em 'Abrir VS Code' no topo ou execute o Diagnostico.";
-                EndOperation("Instalacao concluida com sucesso.", 100);
+                _lblInstallSummary.Text = "Installation completed successfully! Click 'Open VS Code' in the header or run Diagnostics.";
+                EndOperation("Installation completed successfully.", 100);
             }
             else
             {
-                _lblInstallSummary.Text = "Instalacao finalizada com codigo " + code + ". Consulte o log abaixo para detalhes.";
-                EndOperation("Instalacao retornou codigo " + code + ".", _progressBar.Value);
+                _lblInstallSummary.Text = "Installation exited with code " + code + ". Check the log below for details.";
+                EndOperation("Installation exited with code " + code + ".", _progressBar.Value);
             }
         }
 
         private async Task RunRepairAsync()
         {
-            BeginOperation("Executando reparacao/atualizacao...", 8);
+            BeginOperation("Running repair / update...", 8);
             int code = 0;
 
             if (_rbRepairReinstall.Checked)
@@ -1122,30 +1121,30 @@ namespace KiloCodeSetup
 
             if (!_cancelRequested)
             {
-                Log("Validando integridade apos reparo...");
+                Log("Validating integrity after repair...");
                 await RunPowerShellScriptAsync(Path.Combine(_tempDir, "scripts", "doctor.ps1"), "-SkipMcpHandshake", null, null);
             }
 
             _lblRepairStatus.Text = code == 0
-                ? "Reparacao/Atualizacao concluida em " + DateTime.Now.ToString("HH:mm:ss") + ". Verifique os detalhes no log abaixo."
-                : "Reparacao retornou codigo " + code + ". Consulte o log abaixo.";
-            EndOperation(code == 0 ? "Reparacao concluida." : "Reparacao com avisos.", code == 0 ? 100 : _progressBar.Value);
+                ? "Repair / Update completed at " + DateTime.Now.ToString("HH:mm:ss") + ". See log below for details."
+                : "Repair returned code " + code + ". See log below for details.";
+            EndOperation(code == 0 ? "Repair complete." : "Repair completed with warnings.", code == 0 ? 100 : _progressBar.Value);
         }
 
         private async Task RunBackupAsync()
         {
             string args = _chkBackupIncludeSecrets.Checked ? "-IncludeSecrets" : "";
-            BeginOperation("Criando backup local...", 3);
+            BeginOperation("Creating local backup...", 3);
             int code = await RunPowerShellScriptAsync(Path.Combine(_tempDir, "scripts", "backup.ps1"), args, null, null);
             RefreshBackupList();
-            EndOperation(code == 0 ? "Backup criado com sucesso." : "Falha no backup.", code == 0 ? 100 : 0);
+            EndOperation(code == 0 ? "Backup created successfully." : "Backup failed.", code == 0 ? 100 : 0);
         }
 
         private async Task RunRestoreSelectedAsync()
         {
             if (_lstBackups.SelectedItem == null)
             {
-                MessageBox.Show("Selecione um backup na lista primeiro.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Select a backup from the list first.", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string selected = _lstBackups.SelectedItem.ToString();
@@ -1155,15 +1154,15 @@ namespace KiloCodeSetup
                 return;
             }
             DialogResult dr = MessageBox.Show(
-                "Restaurar o backup '" + selected + "' para " + _kiloGlobalDir + "?",
-                "Confirmar Restauracao",
+                "Restore backup '" + selected + "' to " + _kiloGlobalDir + "?",
+                "Confirm Restore",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
             if (dr != DialogResult.Yes) return;
 
-            BeginOperation("Restaurando backup " + selected + "...", 3);
+            BeginOperation("Restoring backup " + selected + "...", 3);
             int code = await RunPowerShellScriptAsync(Path.Combine(_tempDir, "scripts", "restore.ps1"), "\"" + selected + "\"", null, null);
-            EndOperation(code == 0 ? "Restauracao concluida." : "Falha na restauracao.", code == 0 ? 100 : 0);
+            EndOperation(code == 0 ? "Restore complete." : "Restore failed.", code == 0 ? 100 : 0);
         }
 
         private void RefreshBackupList()
@@ -1171,7 +1170,7 @@ namespace KiloCodeSetup
             _lstBackups.Items.Clear();
             if (!Directory.Exists(_backupRoot))
             {
-                _lblBackupCount.Text = "Nenhum backup encontrado em " + _backupRoot;
+                _lblBackupCount.Text = "No backups found in " + _backupRoot;
                 return;
             }
             List<string> entries = new List<string>();
@@ -1185,7 +1184,7 @@ namespace KiloCodeSetup
             }
             entries.Sort(delegate(string a, string b) { return string.Compare(b, a, StringComparison.OrdinalIgnoreCase); });
             foreach (string e in entries) _lstBackups.Items.Add(e);
-            _lblBackupCount.Text = entries.Count + " backup(s) encontrado(s) em " + _backupRoot;
+            _lblBackupCount.Text = entries.Count + " backup(s) found in " + _backupRoot;
         }
 
         private async Task RunDoctorAsync()
@@ -1197,7 +1196,7 @@ namespace KiloCodeSetup
             string lastName = "";
 
             string args = _chkDoctorHandshake.Checked ? "" : "-SkipMcpHandshake";
-            BeginOperation("Executando diagnostico real (doctor.ps1)...", 26);
+            BeginOperation("Running real diagnostics (doctor.ps1)...", 26);
 
             int code = await RunPowerShellScriptAsync(
                 Path.Combine(_tempDir, "scripts", "doctor.ps1"),
@@ -1213,28 +1212,28 @@ namespace KiloCodeSetup
                         AddDoctorRow("OK", lastName, "", _okGreen);
                         BumpProgress("Doctor: " + lastName);
                     }
-                    else if (trimmed.StartsWith("[FALHA] "))
+                    else if (trimmed.StartsWith("[FALHA] ") || trimmed.StartsWith("[FAIL] "))
                     {
-                        lastName = trimmed.Substring(8);
+                        lastName = trimmed.StartsWith("[FAIL] ") ? trimmed.Substring(7) : trimmed.Substring(8);
                         failCount++;
-                        AddDoctorRow("FALHA", lastName, "", _errRed);
+                        AddDoctorRow("FAIL", lastName, "", _errRed);
                         BumpProgress("Doctor: " + lastName);
                     }
-                    else if (trimmed.StartsWith("[OPCIONAL] "))
+                    else if (trimmed.StartsWith("[OPCIONAL] ") || trimmed.StartsWith("[OPTIONAL] "))
                     {
                         lastName = trimmed.Substring(11);
                         optCount++;
-                        AddDoctorRow("OPCIONAL", lastName, "", _warnAmber);
+                        AddDoctorRow("OPTIONAL", lastName, "", _warnAmber);
                         BumpProgress("Doctor: " + lastName);
                     }
-                    else if (!string.IsNullOrEmpty(trimmed) && (trimmed.StartsWith("Correcao:") || (!trimmed.StartsWith("===") && !trimmed.StartsWith("DIAGNOSTICO:") && !trimmed.StartsWith("Validando"))))
+                    else if (!string.IsNullOrEmpty(trimmed) && (trimmed.StartsWith("Correcao:") || trimmed.StartsWith("Fix:") || (!trimmed.StartsWith("===") && !trimmed.StartsWith("DIAGNOSTICO:") && !trimmed.StartsWith("Validando"))))
                     {
                         AppendDoctorDetail(trimmed);
                     }
                 });
 
-            _lblDoctorTotals.Text = okCount + " OK  •  " + failCount + " falhas  •  " + optCount + " opcionais";
-            EndOperation("Diagnostico finalizado (exit " + code + ").", 100);
+            _lblDoctorTotals.Text = okCount + " OK  •  " + failCount + " failed  •  " + optCount + " optional";
+            EndOperation("Diagnostics finished (exit " + code + ").", 100);
         }
 
         private void AppendDoctorDetail(string detail)
@@ -1267,7 +1266,7 @@ namespace KiloCodeSetup
         private async Task RunCredsCommandAsync(string cmd)
         {
             _credList.Items.Clear();
-            BeginOperation("Executando credentials.ps1 " + cmd + "...", 3);
+            BeginOperation("Running credentials.ps1 " + cmd + "...", 3);
             int code = await RunPowerShellScriptAsync(
                 Path.Combine(_tempDir, "scripts", "credentials.ps1"),
                 cmd,
@@ -1282,14 +1281,14 @@ namespace KiloCodeSetup
                     }
                     else if (t.StartsWith("[OK] "))
                     {
-                        AddCredRow(t.Substring(5), "Configurada", _okGreen);
+                        AddCredRow(t.Substring(5), "Configured", _okGreen);
                     }
-                    else if (t.StartsWith("[OPCIONAL] "))
+                    else if (t.StartsWith("[OPCIONAL] ") || t.StartsWith("[OPTIONAL] "))
                     {
-                        AddCredRow(t.Substring(11), "Nao configurada", _warnAmber);
+                        AddCredRow(t.Substring(11), "Not configured", _warnAmber);
                     }
                 });
-            EndOperation("Credenciais (" + cmd + ") concluido.", code == 0 ? 100 : 0);
+            EndOperation("Credentials (" + cmd + ") complete.", code == 0 ? 100 : 0);
         }
 
         private void AddCredRow(string key, string status, Color color)
@@ -1309,24 +1308,24 @@ namespace KiloCodeSetup
         {
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                sfd.Title = "Salvar Backup Criptografado (KENC2)";
-                sfd.Filter = "Backup Criptografado (*.enc)|*.enc";
+                sfd.Title = "Save Encrypted Backup (KENC2)";
+                sfd.Filter = "Encrypted Backup (*.enc)|*.enc";
                 if (!Directory.Exists(_backupRoot)) Directory.CreateDirectory(_backupRoot);
                 sfd.InitialDirectory = _backupRoot;
                 sfd.FileName = "credentials-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".enc";
                 if (sfd.ShowDialog(this) != DialogResult.OK) return;
 
-                using (PasswordDialog pd = new PasswordDialog("Backup Criptografado KENC2", "Defina a senha mestra (nao armazenada em disco):"))
+                using (PasswordDialog pd = new PasswordDialog("Encrypted KENC2 Backup", "Enter a master password (never saved to disk):"))
                 {
                     if (pd.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(pd.Password)) return;
-                    BeginOperation("Gerando backup KENC2 autenticado...", 3);
+                    BeginOperation("Creating authenticated KENC2 backup...", 3);
                     int code = await RunPowerShellScriptAsync(
                         Path.Combine(_tempDir, "scripts", "credentials.ps1"),
                         "backup -Output \"" + sfd.FileName + "\"",
                         pd.Password,
                         null);
                     RefreshBackupList();
-                    EndOperation(code == 0 ? "Backup .enc criado." : "Falha ao criar backup .enc.", code == 0 ? 100 : 0);
+                    EndOperation(code == 0 ? ".enc backup created." : "Failed to create .enc backup.", code == 0 ? 100 : 0);
                 }
             }
         }
@@ -1338,24 +1337,24 @@ namespace KiloCodeSetup
             {
                 using (OpenFileDialog ofd = new OpenFileDialog())
                 {
-                    ofd.Title = "Selecionar Backup Criptografado (.enc)";
-                    ofd.Filter = "Backup Criptografado (*.enc)|*.enc|Todos os arquivos (*.*)|*.*";
+                    ofd.Title = "Select Encrypted Backup (.enc)";
+                    ofd.Filter = "Encrypted Backup (*.enc)|*.enc|All files (*.*)|*.*";
                     if (Directory.Exists(_backupRoot)) ofd.InitialDirectory = _backupRoot;
                     if (ofd.ShowDialog(this) != DialogResult.OK) return;
                     inputPath = ofd.FileName;
                 }
             }
 
-            using (PasswordDialog pd = new PasswordDialog("Restaurar Credenciais KENC2", "Digite a senha mestra para descriptografar e validar HMAC:"))
+            using (PasswordDialog pd = new PasswordDialog("Restore KENC2 Credentials", "Enter the master password to decrypt and verify HMAC:"))
             {
                 if (pd.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(pd.Password)) return;
-                BeginOperation("Restaurando credenciais localmente...", 3);
+                BeginOperation("Restoring credentials locally...", 3);
                 int code = await RunPowerShellScriptAsync(
                     Path.Combine(_tempDir, "scripts", "credentials.ps1"),
                     "restore -Input \"" + inputPath + "\"",
                     pd.Password,
                     null);
-                EndOperation(code == 0 ? "Credenciais restauradas com seguranca." : "Falha na descriptografia (verifique a senha).", code == 0 ? 100 : 0);
+                EndOperation(code == 0 ? "Credentials restored securely." : "Decryption failed (check master password).", code == 0 ? 100 : 0);
             }
         }
 
@@ -1363,7 +1362,7 @@ namespace KiloCodeSetup
         {
             if (!File.Exists(scriptPath))
             {
-                Log("[ERRO] Script nao encontrado: " + scriptPath);
+                Log("[ERROR] Script not found: " + scriptPath);
                 return 1;
             }
 
@@ -1395,7 +1394,7 @@ namespace KiloCodeSetup
                             if (!string.IsNullOrEmpty(e.Data))
                             {
                                 Log(e.Data);
-                                if (e.Data.IndexOf("[ETAPA]", StringComparison.Ordinal) >= 0 || e.Data.IndexOf("[OK]", StringComparison.Ordinal) >= 0)
+                                if (e.Data.IndexOf("[ETAPA]", StringComparison.Ordinal) >= 0 || e.Data.IndexOf("[STEP]", StringComparison.Ordinal) >= 0 || e.Data.IndexOf("[OK]", StringComparison.Ordinal) >= 0)
                                 {
                                     BumpProgress(e.Data.Trim());
                                 }
@@ -1406,7 +1405,7 @@ namespace KiloCodeSetup
                         {
                             if (!string.IsNullOrEmpty(e.Data))
                             {
-                                Log("[ERRO] " + e.Data);
+                                Log("[ERROR] " + e.Data);
                             }
                         };
 
@@ -1535,7 +1534,7 @@ namespace KiloCodeSetup
             this.Controls.Add(_txtPassword);
 
             Button btnOk = new Button();
-            btnOk.Text = "Confirmar";
+            btnOk.Text = "Confirm";
             btnOk.Location = new Point(214, 102);
             btnOk.Size = new Size(85, 30);
             btnOk.DialogResult = DialogResult.OK;
@@ -1543,7 +1542,7 @@ namespace KiloCodeSetup
             this.Controls.Add(btnOk);
 
             Button btnCancel = new Button();
-            btnCancel.Text = "Cancelar";
+            btnCancel.Text = "Cancel";
             btnCancel.Location = new Point(305, 102);
             btnCancel.Size = new Size(79, 30);
             btnCancel.DialogResult = DialogResult.Cancel;
