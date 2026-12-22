@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Created:** 2026-12-17
-**Location:** `C:\Users\7\.config\kilo\GLOBAL_EXECUTION_PROTOCOL.md`
+**Location:** `%USERPROFILE%\.config\kilo\GLOBAL_EXECUTION_PROTOCOL.md`
 **Authority:** This protocol is the supreme operational reference for all Kilo Code sessions across all projects.
 
 ---

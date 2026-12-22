@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # improve.ps1 — Melhoria continua da configuracao Kilo Code
 # Analisa o ambiente e sugere/aplica melhorias
 
@@ -58,9 +58,9 @@ foreach ($tool in $tools) {
     $cmd = Get-Command $tool -ErrorAction SilentlyContinue
     if ($cmd) {
         $ver = & $tool --version 2>$null | Select-Object -First 1
-        $components += "✅ $tool: $ver"
+        $components += "✅ ${tool}: $ver"
     } else {
-        $components += "❌ $tool: NAO INSTALADO"
+        $components += "❌ ${tool}: NAO INSTALADO"
     }
 }
 

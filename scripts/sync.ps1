@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # sync.ps1 — Sincronizacao de configuracoes entre repositorio e maquina local
 # Sincroniza configuracoes globais do Kilo Code em ambas as direcoes
 # Idempotente: pode ser executado multiplas vezes

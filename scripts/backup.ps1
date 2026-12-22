@@ -1,12 +1,18 @@
-#!/usr/bin/env pwsh
-# backup.ps1 — Backup seguro da configuracao global do Kilo Code
-# Cria backup timestampado de todas as configuracoes globais
-# NAO inclui credenciais, tokens ou segredos
+﻿#Requires -Version 5.1
+# backup.ps1 — Backup seguro da configuracao global do Kilo Code (v2.0)
+# NAO inclui credenciais em texto puro por padrao (use -IncludeSecrets apenas se necessario)
+
+param(
+    [switch]$IncludeSecrets
+)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $KILO_GLOBAL_DIR = Join-Path $env:USERPROFILE ".config\kilo"
 $BACKUP_ROOT = Join-Path $KILO_GLOBAL_DIR "backups"
@@ -60,11 +66,13 @@ if (Test-Path $commandDir) {
     Write-Host "  [OK] $commandCount comandos copiados." -ForegroundColor Green
 }
 
-# 6. Backup de variaveis de ambiente (se existirem)
+# 6. Backup de variaveis de ambiente (somente se -IncludeSecrets for informado)
 $envLocalPath = Join-Path $KILO_GLOBAL_DIR ".env.local"
-if (Test-Path $envLocalPath) {
+if ($IncludeSecrets -and (Test-Path -LiteralPath $envLocalPath)) {
     Copy-Item -LiteralPath $envLocalPath -Destination (Join-Path $BACKUP_DIR ".env.local") -Force
-    Write-Host "  [OK] .env.local copiado (contem credenciais - manter seguro)." -ForegroundColor Yellow
+    Write-Host "  [AVISO] .env.local copiado (contem credenciais - mantenha em local seguro)." -ForegroundColor Yellow
+} elseif (Test-Path -LiteralPath $envLocalPath) {
+    Write-Host "  [INFO] .env.local ignorado (use credentials.ps1 backup para backup criptografado)." -ForegroundColor DarkGray
 }
 
 # 7. Criar manifesto de backup

@@ -1,242 +1,338 @@
-#!/usr/bin/env pwsh
-# install.ps1 — Kilo Code Global Configuration Installation
-# Instalação completa do ambiente Kilo Code em uma nova máquina Windows
-# Requer: PowerShell 5.1+, acesso à internet, conta GitHub (para repositório privado)
+﻿#Requires -Version 5.1
+# install.ps1 — Kilo Code Global Configuration Installation (v2.0)
+# Instalacao completa e idempotente do ambiente Kilo Code no Windows 10/11 x64
+# Requer: PowerShell 5.1+, acesso a internet (para downloads)
 # Custo: R$ 0,00 (apenas ferramentas e modelos gratuitos)
+
+param(
+    [switch]$SkipDependencies,
+    [switch]$SkipVSCode,
+    [switch]$IncludeDocker,
+    [string]$FilesystemRoot = $env:USERPROFILE
+)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-# Detectar diretório do script de forma robusta
+# UTF-8 seguro no PowerShell 5.1
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+# Detectar diretorio raiz do pacote/repositorio de forma robusta
 $SCRIPT_DIR = $PSScriptRoot
-if (-not $SCRIPT_DIR -or (-not (Test-Path $SCRIPT_DIR))) {
-    $SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Definition
+if (-not $SCRIPT_DIR -or -not (Test-Path -LiteralPath $SCRIPT_DIR)) {
+    $SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
-if (-not $SCRIPT_DIR -or (-not (Test-Path $SCRIPT_DIR))) {
+if (-not $SCRIPT_DIR -or -not (Test-Path -LiteralPath $SCRIPT_DIR)) {
     $SCRIPT_DIR = (Get-Location).Path
 }
 
+# Suporta execucao tanto dentro de scripts\ quanto na raiz do pacote
+if (Test-Path -LiteralPath (Join-Path $SCRIPT_DIR "..\config\kilo.jsonc")) {
+    $KILO_CONFIG_REPO = (Resolve-Path -LiteralPath (Join-Path $SCRIPT_DIR "..")).Path
+} elseif (Test-Path -LiteralPath (Join-Path $SCRIPT_DIR "config\kilo.jsonc")) {
+    $KILO_CONFIG_REPO = (Resolve-Path -LiteralPath $SCRIPT_DIR).Path
+} else {
+    throw "Nao foi possivel localizar a pasta 'config\kilo.jsonc' a partir de '$SCRIPT_DIR'."
+}
+
 $KILO_GLOBAL_DIR = Join-Path $env:USERPROFILE ".config\kilo"
-$KILO_CONFIG_REPO = $SCRIPT_DIR
+$BACKUP_ROOT = Join-Path $KILO_GLOBAL_DIR "backups"
+$LOG_FILE = Join-Path $env:TEMP ("kilo-install-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
 
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  KILO CODE GLOBAL CONFIGURATION INSTALL" -ForegroundColor Cyan
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
+function Write-Utf8NoBom {
+    param([string]$Path, [string]$Content)
+    [System.IO.File]::WriteAllText($Path, $Content, $Utf8NoBom)
+}
 
-# Função para executar com tratamento de erro
+function Read-Utf8Text {
+    param([string]$Path)
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+}
+
+function Strip-JsonComments {
+    param([string]$Json)
+    # Remove comentarios // e /* */ preservando strings
+    $pattern = '("(?:\\.|[^"\\])*")|//[^\r\n]*|/\*[\s\S]*?\*/'
+    return [regex]::Replace($Json, $pattern, { param($m) if ($m.Groups[1].Success) { $m.Groups[1].Value } else { "" } })
+}
+
+function Refresh-Path {
+    $machine = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [System.Environment]::GetEnvironmentVariable("Path", "User")
+    $env:PATH = ($machine, $user | Where-Object { $_ }) -join ";"
+}
+
+function Write-Log {
+    param([string]$Message, [string]$Color = "Gray")
+    $line = "[{0}] {1}" -f (Get-Date -Format "HH:mm:ss"), $Message
+    Write-Host $line -ForegroundColor $Color
+    try { Add-Content -LiteralPath $LOG_FILE -Value $line -Encoding UTF8 } catch {}
+}
+
 function Invoke-Safe {
-    param([ScriptBlock]$ScriptBlock, [string]$StepName)
+    param([ScriptBlock]$ScriptBlock, [string]$StepName, [switch]$Optional)
     try {
-        Write-Host "  [INSTALANDO] $StepName..." -ForegroundColor Yellow
+        Write-Log "[ETAPA] $StepName..." "Yellow"
         & $ScriptBlock
-        Write-Host "  [OK] $StepName concluido." -ForegroundColor Green
+        Write-Log "[OK] $StepName concluido." "Green"
     }
     catch {
         $errMsg = $_.Exception.Message
-        Write-Host ("  [ERRO] Falha em " + $StepName + ": " + $errMsg) -ForegroundColor Red
+        if ($Optional) {
+            Write-Log "[AVISO] Falha opcional em $StepName`: $errMsg" "Yellow"
+        } else {
+            Write-Log "[ERRO] Falha em $StepName`: $errMsg" "Red"
+            throw
+        }
+    }
+}
+
+function Install-WingetPackage {
+    param([string]$PackageId, [string]$DisplayName)
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "winget nao encontrado. Instale o App Installer na Microsoft Store ou instale $DisplayName manualmente."
+    }
+    Write-Log "  Instalando $DisplayName ($PackageId) via winget..." "Cyan"
+    $proc = Start-Process -FilePath "winget" -ArgumentList @("install", "--id", $PackageId, "-e", "--silent", "--accept-package-agreements", "--accept-source-agreements") -Wait -PassThru -NoNewWindow
+    # 0 = sucesso, -1978335189 = ja instalado
+    if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne -1978335189) {
+        throw "winget retornou codigo $($proc.ExitCode) ao instalar $DisplayName."
+    }
+    Refresh-Path
+}
+
+Write-Log "========================================" "Cyan"
+Write-Log "  KILO CODE SETUP 2.0 - INSTALACAO" "Cyan"
+Write-Log "  Origem: $KILO_CONFIG_REPO" "Cyan"
+Write-Log "  Destino: $KILO_GLOBAL_DIR" "Cyan"
+Write-Log "========================================" "Cyan"
+
+# 1. Verificar PowerShell e arquitetura
+Invoke-Safe -StepName "Verificar pre-requisitos" -ScriptBlock {
+    $psVersion = $PSVersionTable.PSVersion
+    if ($psVersion.Major -lt 5 -or ($psVersion.Major -eq 5 -and $psVersion.Minor -lt 1)) {
+        throw "PowerShell 5.1 ou superior e necessario. Versao atual: $psVersion"
+    }
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        throw "Sistema operacional 64 bits (x64) e obrigatorio."
+    }
+    Write-Log "  PowerShell $($psVersion.Major).$($psVersion.Minor) | x64 OK"
+}
+
+# 2. Backup de seguranca caso ja exista instalacao
+$rollbackBackup = $null
+if (Test-Path -LiteralPath (Join-Path $KILO_GLOBAL_DIR "kilo.jsonc")) {
+    Invoke-Safe -StepName "Backup automatico da configuracao existente" -Optional -ScriptBlock {
+        $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+        $rollbackBackup = Join-Path $BACKUP_ROOT "pre-install-$stamp"
+        New-Item -ItemType Directory -Path $rollbackBackup -Force | Out-Null
+        foreach ($item in @("kilo.jsonc", "model-selection.jsonc", "GLOBAL_EXECUTION_PROTOCOL.md", "agent", "command")) {
+            $src = Join-Path $KILO_GLOBAL_DIR $item
+            if (Test-Path -LiteralPath $src) {
+                Copy-Item -LiteralPath $src -Destination (Join-Path $rollbackBackup $item) -Recurse -Force
+            }
+        }
+        Write-Log "  Backup salvo em: $rollbackBackup"
+    }
+}
+
+# 3. Criar diretorio global
+Invoke-Safe -StepName "Criar diretorio global Kilo" -ScriptBlock {
+    foreach ($sub in @($KILO_GLOBAL_DIR, (Join-Path $KILO_GLOBAL_DIR "agent"), (Join-Path $KILO_GLOBAL_DIR "command"), $BACKUP_ROOT)) {
+        if (-not (Test-Path -LiteralPath $sub)) {
+            New-Item -ItemType Directory -Path $sub -Force | Out-Null
+        }
+    }
+}
+
+# 4. Copiar configuracoes globais (com rollback em caso de erro)
+Invoke-Safe -StepName "Copiar configuracoes globais" -ScriptBlock {
+    try {
+        # kilo.jsonc — ajustar Filesystem MCP para usar $FilesystemRoot (menor privilegio)
+        $kiloRaw = Read-Utf8Text (Join-Path $KILO_CONFIG_REPO "config\kilo.jsonc")
+        $kiloObj = (Strip-JsonComments $kiloRaw) | ConvertFrom-Json
+        if ($kiloObj.mcp -and $kiloObj.mcp.filesystem -and $kiloObj.mcp.filesystem.command) {
+            $cmds = @($kiloObj.mcp.filesystem.command)
+            if ($cmds.Count -ge 1) {
+                $cmds[$cmds.Count - 1] = $FilesystemRoot
+                $kiloObj.mcp.filesystem.command = $cmds
+            }
+        }
+        Write-Utf8NoBom (Join-Path $KILO_GLOBAL_DIR "kilo.jsonc") ($kiloObj | ConvertTo-Json -Depth 12)
+
+        # Protocolo — substituir referencia fixa de usuario pelo diretorio real
+        $protoPath = Join-Path $KILO_CONFIG_REPO "config\GLOBAL_EXECUTION_PROTOCOL.md"
+        if (Test-Path -LiteralPath $protoPath) {
+            $protoText = Read-Utf8Text $protoPath
+            $protoText = $protoText.Replace('C:\Users\7\.config\kilo', $KILO_GLOBAL_DIR)
+            Write-Utf8NoBom (Join-Path $KILO_GLOBAL_DIR "GLOBAL_EXECUTION_PROTOCOL.md") $protoText
+        }
+
+        # model-selection.jsonc
+        $msPath = Join-Path $KILO_CONFIG_REPO "config\model-selection.jsonc"
+        if (Test-Path -LiteralPath $msPath) {
+            Copy-Item -LiteralPath $msPath -Destination (Join-Path $KILO_GLOBAL_DIR "model-selection.jsonc") -Force
+        }
+
+        # Agentes (sem -LiteralPath com curinga!)
+        $agentSource = Join-Path $KILO_CONFIG_REPO "config\agent"
+        if (Test-Path -LiteralPath $agentSource) {
+            Get-ChildItem -LiteralPath $agentSource -Filter "*.md" -File | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination (Join-Path (Join-Path $KILO_GLOBAL_DIR "agent") $_.Name) -Force
+            }
+        }
+
+        # Comandos (sem -LiteralPath com curinga!)
+        $commandSource = Join-Path $KILO_CONFIG_REPO "config\command"
+        if (Test-Path -LiteralPath $commandSource) {
+            Get-ChildItem -LiteralPath $commandSource -Filter "*.md" -File | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination (Join-Path (Join-Path $KILO_GLOBAL_DIR "command") $_.Name) -Force
+            }
+        }
+    }
+    catch {
+        if ($rollbackBackup -and (Test-Path -LiteralPath $rollbackBackup)) {
+            Write-Log "  Executando rollback automatico a partir de $rollbackBackup..." "Yellow"
+            foreach ($item in @("kilo.jsonc", "model-selection.jsonc", "GLOBAL_EXECUTION_PROTOCOL.md")) {
+                $bItem = Join-Path $rollbackBackup $item
+                if (Test-Path -LiteralPath $bItem) {
+                    Copy-Item -LiteralPath $bItem -Destination (Join-Path $KILO_GLOBAL_DIR $item) -Force
+                }
+            }
+        }
         throw
     }
 }
 
-# 1. Verificar PowerShell
-Invoke-Safe {
-    $psVersion = $PSVersionTable.PSVersion
-    if ($psVersion.Major -lt 5) {
-        throw "PowerShell 5.1 ou superior e necessario. Versao atual: $psVersion"
-    }
-    Write-Host "    PowerShell $($psVersion.Major).$($psVersion.Minor) detectado."
-} -StepName "Verificar PowerShell"
-
-# 2. Criar diretório de configuração global
-Invoke-Safe {
-    if (-not (Test-Path $KILO_GLOBAL_DIR)) {
-        New-Item -ItemType Directory -Path $KILO_GLOBAL_DIR -Force | Out-Null
-    }
-    Write-Host "    Diretorio: $KILO_GLOBAL_DIR"
-} -StepName "Criar diretorio global Kilo"
-
-# 3. Copiar configurações do repositório
-Invoke-Safe {
-    # Copiar kilo.jsonc
-    Copy-Item -LiteralPath (Join-Path $KILO_CONFIG_REPO "config\kilo.jsonc") -Destination (Join-Path $KILO_GLOBAL_DIR "kilo.jsonc") -Force
-    # Copiar protocolo
-    Copy-Item -LiteralPath (Join-Path $KILO_CONFIG_REPO "config\GLOBAL_EXECUTION_PROTOCOL.md") -Destination (Join-Path $KILO_GLOBAL_DIR "GLOBAL_EXECUTION_PROTOCOL.md") -Force
-    # Copiar model-selection.jsonc
-    if (Test-Path (Join-Path $KILO_CONFIG_REPO "config\model-selection.jsonc")) {
-        Copy-Item -LiteralPath (Join-Path $KILO_CONFIG_REPO "config\model-selection.jsonc") -Destination (Join-Path $KILO_GLOBAL_DIR "model-selection.jsonc") -Force
-    }
-    # Copiar agentes
-    $agentSource = Join-Path $KILO_CONFIG_REPO "config\agent"
-    if (Test-Path $agentSource) {
-        $agentDest = Join-Path $KILO_GLOBAL_DIR "agent"
-        if (-not (Test-Path $agentDest)) {
-            New-Item -ItemType Directory -Path $agentDest -Force | Out-Null
+# 5. Dependencias (Node.js, Git, GitHub CLI, Python, Wrangler, Docker opcional)
+if (-not $SkipDependencies) {
+    Invoke-Safe -StepName "Verificar/instalar Node.js LTS" -ScriptBlock {
+        if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+            Install-WingetPackage -PackageId "OpenJS.NodeJS.LTS" -DisplayName "Node.js LTS"
+        } else {
+            Write-Log "  Node.js ja instalado: $(& node --version 2>$null)"
         }
-        Copy-Item -Path (Join-Path $agentSource "*") -Destination $agentDest -Recurse -Force
-    }
-    # Copiar comandos
-    $commandSource = Join-Path $KILO_CONFIG_REPO "config\command"
-    if (Test-Path $commandSource) {
-        $commandDest = Join-Path $KILO_GLOBAL_DIR "command"
-        if (-not (Test-Path $commandDest)) {
-            New-Item -ItemType Directory -Path $commandDest -Force | Out-Null
+        if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+            throw "npm nao encontrado no PATH apos verificar Node.js."
         }
-        Copy-Item -Path (Join-Path $commandSource "*") -Destination $commandDest -Recurse -Force
     }
-    Write-Host "    Configuracoes copiadas do repositorio."
-} -StepName "Copiar configuracoes globais"
 
-# 4. Instalar Node.js e npm (se necessário)
-Invoke-Safe {
-    $nodeExists = Get-Command node -ErrorAction SilentlyContinue
-    if (-not $nodeExists) {
-        Write-Host "    Node.js nao encontrado. Instalando via winget..." -ForegroundColor Yellow
-        winget install OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
-        # Recarregar PATH
-        $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("PATH","User")
-    } else {
-        Write-Host "    Node.js $($nodeExists.Source) ja instalado."
+    Invoke-Safe -StepName "Verificar/instalar Git" -ScriptBlock {
+        if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+            Install-WingetPackage -PackageId "Git.Git" -DisplayName "Git"
+        } else {
+            Write-Log "  Git ja instalado: $(& git --version 2>$null)"
+        }
     }
-    $npmExists = Get-Command npm -ErrorAction SilentlyContinue
-    if (-not $npmExists) {
-        throw "npm nao disponivel apos instalacao do Node.js."
+
+    Invoke-Safe -StepName "Verificar/instalar GitHub CLI" -Optional -ScriptBlock {
+        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+            Install-WingetPackage -PackageId "GitHub.cli" -DisplayName "GitHub CLI"
+        } else {
+            Write-Log "  GitHub CLI ja instalado: $(& gh --version 2>$null | Select-Object -First 1)"
+        }
     }
-    Write-Host "    npm $(& npm --version 2>$null) disponivel."
-} -StepName "Verificar/instalar Node.js e npm"
 
-# 5. Instalar Git (se necessário)
-Invoke-Safe {
-    $gitExists = Get-Command git -ErrorAction SilentlyContinue
-    if (-not $gitExists) {
-        Write-Host "    Git nao encontrado. Instalando via winget..." -ForegroundColor Yellow
-        winget install Git.Git --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
-        $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("PATH","User")
-    } else {
-        Write-Host "    Git $(& git --version 2>$null) ja instalado."
+    Invoke-Safe -StepName "Verificar/instalar Python 3" -Optional -ScriptBlock {
+        if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+            Install-WingetPackage -PackageId "Python.Python.3.12" -DisplayName "Python 3.12"
+        } else {
+            Write-Log "  Python ja instalado: $(& python --version 2>$null)"
+        }
     }
-} -StepName "Verificar/instalar Git"
 
-# 6. Instalar GitHub CLI (se necessário)
-Invoke-Safe {
-    $ghExists = Get-Command gh -ErrorAction SilentlyContinue
-    if (-not $ghExists) {
-        Write-Host "    GitHub CLI nao encontrado. Instalando via winget..." -ForegroundColor Yellow
-        winget install GitHub.cli --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
-        $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("PATH","User")
-    } else {
-        Write-Host "    GitHub CLI ja instalado."
+    Invoke-Safe -StepName "Verificar/instalar Wrangler" -Optional -ScriptBlock {
+        if (-not (Get-Command wrangler -ErrorAction SilentlyContinue)) {
+            Write-Log "  Instalando wrangler globalmente via npm..."
+            & npm install -g wrangler --no-audit --no-fund 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "npm install -g wrangler falhou (exit $LASTEXITCODE)." }
+        } else {
+            Write-Log "  Wrangler ja instalado: $(& wrangler --version 2>$null | Select-Object -First 1)"
+        }
     }
-} -StepName "Verificar/instalar GitHub CLI"
 
-# 7. Instalar Wrangler (se necessário)
-Invoke-Safe {
-    $wranglerExists = Get-Command wrangler -ErrorAction SilentlyContinue
-    if (-not $wranglerExists) {
-        Write-Host "    Wrangler nao encontrado. Instalando via npm..." -ForegroundColor Yellow
-        npm install -g wrangler 2>&1 | Out-Null
-    } else {
-        Write-Host "    Wrangler ja instalado."
+    if ($IncludeDocker) {
+        Invoke-Safe -StepName "Verificar/instalar Docker Desktop" -Optional -ScriptBlock {
+            if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+                Install-WingetPackage -PackageId "Docker.DockerDesktop" -DisplayName "Docker Desktop"
+            } else {
+                Write-Log "  Docker ja instalado."
+            }
+        }
     }
-} -StepName "Verificar/instalar Wrangler"
+}
 
-# 8. Configurar MCP servers no kilo.jsonc
-Invoke-Safe {
-    $kiloJsonc = Get-Content -LiteralPath (Join-Path $KILO_GLOBAL_DIR "kilo.jsonc") -Raw | ConvertFrom-Json
-    $mcpNames = $kiloJsonc.mcp | Get-Member | Where-Object { $_.MemberType -eq 'NoteProperty' } | Select-Object -ExpandProperty Name
-    Write-Host "    MCP servers configurados: $($mcpNames -join ', ')"
-} -StepName "Validar configuracao MCP"
+# 6. Validar kilo.jsonc, agentes e comandos (sintaxe corrigida sem -Join em Select-Object)
+Invoke-Safe -StepName "Validar configuracao MCP, agentes e comandos" -ScriptBlock {
+    $kiloJsonc = (Strip-JsonComments (Read-Utf8Text (Join-Path $KILO_GLOBAL_DIR "kilo.jsonc"))) | ConvertFrom-Json
+    $mcpNames = @($kiloJsonc.mcp.PSObject.Properties | ForEach-Object { $_.Name })
+    Write-Log ("  MCP servers configurados ({0}): {1}" -f $mcpNames.Count, ($mcpNames -join ", "))
 
-# 9. Verificar agentes
-Invoke-Safe {
-    $agentCount = (Get-ChildItem -Path (Join-Path $KILO_GLOBAL_DIR "agent\*.md") -ErrorAction SilentlyContinue).Count
-    Write-Host "    $agentCount agentes especializados instalados."
-} -StepName "Validar agentes"
+    $agentCount = @(Get-ChildItem -LiteralPath (Join-Path $KILO_GLOBAL_DIR "agent") -Filter "*.md" -File -ErrorAction SilentlyContinue).Count
+    $commandCount = @(Get-ChildItem -LiteralPath (Join-Path $KILO_GLOBAL_DIR "command") -Filter "*.md" -File -ErrorAction SilentlyContinue).Count
+    Write-Log "  $agentCount agentes especializados instalados."
+    Write-Log "  $commandCount comandos globais instalados."
+}
 
-# 10. Verificar comandos
-Invoke-Safe {
-    $commandCount = (Get-ChildItem -Path (Join-Path $KILO_GLOBAL_DIR "command\*.md") -ErrorAction SilentlyContinue).Count
-    Write-Host "    $commandCount comandos globais instalados."
-} -StepName "Validar comandos"
-
-# 11. Criar .env de exemplo para credenciais
-Invoke-Safe {
+# 7. Criar template .env.example
+Invoke-Safe -StepName "Criar template .env.example" -ScriptBlock {
     $envExample = @"
 # Kilo Code Environment Variables
-# Copie este arquivo para .env.local e preencha com suas credenciais
+# Copie para .env.local e preencha suas credenciais localmente
 # NUNCA commite credenciais reais no Git
 
-# GitHub MCP (opcional - para operacoes autenticadas)
-# GITHUB_TOKEN=seu_personal_access_token
-
-# PostgreSQL MCP (opcional - para banco remoto)
-# POSTGRES_CONNECTION_STRING=postgresql://user:pass@host:5432/db
-
-# Google Drive MCP (opcional - para integracao Google Drive)
-# GDRIVE_CREDENTIALS=caminho_para_credenciais_oauth2
-
-# Brave Search MCP (opcional - para busca web)
-# BRAVE_API_KEY=sua_chave_brave
-
-# SQLite, Filesystem, Playwright, Chrome DevTools, Context7, Docker
-# nao requerem variaveis de ambiente adicionais
+GITHUB_TOKEN=
+POSTGRES_CONNECTION_STRING=
+GDRIVE_CREDENTIALS=
+BRAVE_API_KEY=
 "@
-    Set-Content -LiteralPath (Join-Path $KILO_GLOBAL_DIR ".env.example") -Value $envExample -Encoding UTF8
-    Write-Host "    .env.example criado em $KILO_GLOBAL_DIR"
-} -StepName "Criar template de variaveis de ambiente"
+    Write-Utf8NoBom (Join-Path $KILO_GLOBAL_DIR ".env.example") $envExample
+}
 
-# 12. Configurar perfil do PowerShell para carregar configuração global
-Invoke-Safe {
-    $profilePath = Join-Path $env:USERPROFILE "Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1"
+# 8. Configurar perfil PowerShell (idempotente)
+Invoke-Safe -StepName "Configurar perfil PowerShell" -ScriptBlock {
+    $profilePath = $PROFILE.CurrentUserCurrentHost
+    if (-not $profilePath) {
+        $profilePath = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "WindowsPowerShell\Microsoft.PowerShell_profile.ps1"
+    }
     $profileDir = Split-Path -Parent $profilePath
-    if (-not (Test-Path $profileDir)) {
+    if (-not (Test-Path -LiteralPath $profileDir)) {
         New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
     }
-    $profileContent = @"
-# Kilo Code Global Configuration
-# Carrega variaveis e caminhos globais do Kilo Code
-`$env:KILO_GLOBAL_CONFIG = "$KILO_GLOBAL_DIR"
-"@
-    if (-not (Test-Path $profilePath)) {
-        Set-Content -LiteralPath $profilePath -Value $profileContent -Encoding UTF8
+    $marker = "# Kilo Code Global Configuration"
+    $block = "`r`n$marker`r`n`$env:KILO_GLOBAL_CONFIG = `"$KILO_GLOBAL_DIR`"`r`n"
+    if (-not (Test-Path -LiteralPath $profilePath)) {
+        Write-Utf8NoBom $profilePath ($block.TrimStart())
     } else {
-        $existing = Get-Content -LiteralPath $profilePath -Raw
-        if ($existing -notmatch "Kilo Code Global Configuration") {
-            Add-Content -LiteralPath $profilePath -Value "`n$profileContent" -Encoding UTF8
+        $existing = Read-Utf8Text $profilePath
+        if ($existing -notmatch [regex]::Escape($marker)) {
+            [System.IO.File]::AppendAllText($profilePath, $block, $Utf8NoBom)
         }
     }
-    Write-Host "    Perfil do PowerShell configurado."
-} -StepName "Configurar perfil PowerShell"
+}
 
-# 13. Instalar VS Code e extensão Kilo Code (se necessário)
-Invoke-Safe {
-    $codeExists = Get-Command code -ErrorAction SilentlyContinue
-    if (-not $codeExists) {
-        Write-Host "    VS Code nao encontrado. Instalando via winget..." -ForegroundColor Yellow
-        winget install Microsoft.VisualStudioCode --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
-        $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("PATH","User")
+# 9. Instalar VS Code, extensao kilocode.kilo-code e settings.json via install-kilo.ps1
+if (-not $SkipVSCode) {
+    $installKilo = Join-Path $SCRIPT_DIR "install-kilo.ps1"
+    if (Test-Path -LiteralPath $installKilo) {
+        & $installKilo
     } else {
-        Write-Host "    VS Code ja instalado."
+        Invoke-Safe -StepName "Instalar VS Code e extensao Kilo Code" -Optional -ScriptBlock {
+            if (-not (Get-Command code -ErrorAction SilentlyContinue)) {
+                Install-WingetPackage -PackageId "Microsoft.VisualStudioCode" -DisplayName "Visual Studio Code"
+            }
+            $extList = @(& code --list-extensions 2>$null)
+            if ($extList -notcontains "kilocode.kilo-code") {
+                & code --install-extension kilocode.kilo-code --force 2>&1 | Out-Null
+            }
+        }
     }
-    
-    # Instalar extensão Kilo Code
-    $extInstalled = code --list-extensions 2>$null | Select-String "kilocode.kilo-code"
-    if (-not $extInstalled) {
-        Write-Host "    Instalando extensao Kilo Code..." -ForegroundColor Yellow
-        code --install-extension kilocode.kilo-code --force 2>&1 | Out-Null
-    } else {
-        Write-Host "    Extensao Kilo Code ja instalada."
-    }
-} -StepName "Verificar/instalar VS Code e extensao Kilo Code"
+}
 
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Green
-Write-Host "  INSTALACAO CONCLUIDA COM SUCESSO" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Green
-Write-Host ""
-Write-Host "Proximos passos:" -ForegroundColor Cyan
-Write-Host "  1. Reinicie o PowerShell ou o VS Code para carregar o perfil"
-Write-Host "  2. Configure variaveis de ambiente necessarias em $KILO_GLOBAL_DIR\.env.local"
-Write-Host "  3. Para autenticacao GitHub: gh auth login"
-Write-Host "  4. Valide a instalacao executando: .\doctor.ps1"
-Write-Host ""
+Write-Log "========================================" "Green"
+Write-Log "  INSTALACAO CONCLUIDA COM SUCESSO" "Green"
+Write-Log "  Log: $LOG_FILE" "Cyan"
+Write-Log "========================================" "Green"

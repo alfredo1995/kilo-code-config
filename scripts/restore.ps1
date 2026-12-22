@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # restore.ps1 — Restauracao da configuracao global do Kilo Code
 # Restaura configuracoes de um backup timestampado
 # Idempotente: preserva instalacoes existentes e configuracoes funcionais
@@ -22,8 +22,8 @@ if ($args.Count -gt 0) { $backupName = $args[0] }
 
 if (-not $backupName) {
     Write-Host "Backups disponiveis:" -ForegroundColor Yellow
-    if (Test-Path $BACKUP_ROOT) {
-        Get-ChildItem -LiteralPath $BACKUP_ROOT -Directory | Sort-Object -Descending | Select-Object -First 10 | ForEach-Object {
+    if (Test-Path -LiteralPath $BACKUP_ROOT) {
+        Get-ChildItem -LiteralPath $BACKUP_ROOT -Directory | Sort-Object -Property Name -Descending | Select-Object -First 10 | ForEach-Object {
             Write-Host "  $($_.Name)"
         }
     }
@@ -33,9 +33,14 @@ if (-not $backupName) {
     exit 0
 }
 
+if ($backupName -match '[\\/]' -or $backupName -match '\.\.') {
+    Write-Host "Nome de backup invalido: $backupName" -ForegroundColor Red
+    exit 1
+}
+
 $BACKUP_DIR = Join-Path $BACKUP_ROOT $backupName
 
-if (-not (Test-Path $BACKUP_DIR)) {
+if (-not (Test-Path -LiteralPath $BACKUP_DIR)) {
     Write-Host "Backup nao encontrado: $BACKUP_DIR" -ForegroundColor Red
     exit 1
 }

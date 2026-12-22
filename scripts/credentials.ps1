@@ -1,199 +1,193 @@
-#!/usr/bin/env pwsh
-# credentials.ps1 — Gerenciamento seguro de credenciais do Kilo Code
-# Backup e restauracao criptografada de credenciais usando AES-256
+﻿#Requires -Version 5.1
+# credentials.ps1 — Gerenciador seguro de credenciais do Kilo Code (v2.0)
+# Criptografia autenticada Encrypt-then-MAC: AES-256-CBC + HMAC-SHA256 + PBKDF2-SHA256 (100.000 iteracoes)
+# Compativel com formato legado v1 (somente leitura) e novo formato autenticado KENC2:
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $KILO_GLOBAL_DIR = Join-Path $env:USERPROFILE ".config\kilo"
-$CRED_DIR = Join-Path $KILO_GLOBAL_DIR "credentials"
 $BACKUP_DIR = Join-Path $KILO_GLOBAL_DIR "backups"
 
-function Show-Help {
-    Write-Host "========================================" -ForegroundColor Cyan
-    Write-Host "  KILO CODE CREDENTIAL MANAGER" -ForegroundColor Cyan
-    Write-Host "========================================" -ForegroundColor Cyan
-    Write-Host ""
-    Write-Host "Uso: .\credentials.ps1 <comando> [opcoes]"
-    Write-Host ""
-    Write-Host "Comandos:"
-    Write-Host "  backup     - Criar backup criptografado das credenciais"
-    Write-Host "  restore    - Restaurar credenciais de backup criptografado"
-    Write-Host "  list       - Listar credenciais conhecidas (sem mostrar valores)"
-    Write-Host "  validate   - Validar credenciais configuradas"
-    Write-Host ""
-    Write-Host "Opcoes:"
-    Write-Host "  -Password <string>     - Senha mestra para criptografia"
-    Write-Host "  -Output <path>         - Arquivo de saida para backup"
-    Write-Host "  -Input <path>          - Arquivo de entrada para restauracao"
-    Write-Host ""
-    Write-Host "Exemplos:"
-    Write-Host "  .\credentials.ps1 backup -Password 'MinhaSenh@123' -Output backup.enc"
-    Write-Host "  .\credentials.ps1 restore -Password 'MinhaSenh@123' -Input backup.enc"
-    Write-Host "  .\credentials.ps1 list"
-    Write-Host "  .\credentials.ps1 validate"
+$KnownEnvVars = @(
+    "GITHUB_TOKEN",
+    "POSTGRES_CONNECTION_STRING",
+    "BRAVE_API_KEY",
+    "GDRIVE_CREDENTIALS",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
+    "AZURE_OPENAI_API_KEY",
+    "GOOGLE_API_KEY",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "DOCKER_HUB_TOKEN",
+    "CLOUDFLARE_API_TOKEN",
+    "VERCEL_TOKEN",
+    "SUPABASE_ACCESS_TOKEN"
+)
+
+function Get-SecretPassword {
+    param([hashtable]$Params)
+    if ($env:KILO_MASTER_PASSWORD) { return $env:KILO_MASTER_PASSWORD }
+    if ($Params["Password"]) { return [string]$Params["Password"] }
+    $secure = Read-Host -Prompt "Digite a senha mestra" -AsSecureString
+    $ptr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { return [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($ptr) }
+    finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
 
-# Funcao para criptografar usando AES-256
-function Encrypt-Data {
-    param(
-        [byte[]]$Data,
-        [string]$Password
-    )
-    $salt = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
-    $keyBytes = (New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Password, $salt, 100000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)).GetBytes(32)
-    $iv = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
-    
-    $aes = [System.Security.Cryptography.Aes]::Create()
-    $aes.Key = $keyBytes
-    $aes.IV = $iv
-    $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
-    $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
-    
-    $encryptor = $aes.CreateEncryptor()
-    $encrypted = $encryptor.TransformFinalBlock($Data, 0, $Data.Length)
-    
-    # Combinar: Salt (16) + IV (16) + Encrypted Data
-    $result = New-Object byte[] ($salt.Length + $iv.Length + $encrypted.Length)
-    [System.Buffer]::BlockCopy($salt, 0, $result, 0, $salt.Length)
-    [System.Buffer]::BlockCopy($iv, 0, $result, $salt.Length, $iv.Length)
-    [System.Buffer]::BlockCopy($encrypted, 0, $result, $salt.Length + $iv.Length, $encrypted.Length)
-    
-    return [Convert]::ToBase64String($result)
-}
-
-# Funcao para descriptografar
-function Decrypt-Data {
-    param(
-        [string]$Base64Data,
-        [string]$Password
-    )
-    $data = [Convert]::FromBase64String($Base64Data)
-    
-    if ($data.Length -lt 32) {
-        throw "Dados criptografados invalidos"
+function Compare-BytesConstantTime {
+    param([byte[]]$A, [byte[]]$B)
+    if ($A.Length -ne $B.Length) { return $false }
+    $diff = 0
+    for ($i = 0; $i -lt $A.Length; $i++) {
+        $diff = $diff -bor ($A[$i] -bxor $B[$i])
     }
-    
+    return ($diff -eq 0)
+}
+
+function Protect-KiloData {
+    param([byte[]]$Data, [string]$Password)
     $salt = New-Object byte[] 16
     $iv = New-Object byte[] 16
-    [System.Buffer]::BlockCopy($data, 0, $salt, 0, 16)
-    [System.Buffer]::BlockCopy($data, 16, $iv, 0, 16)
-    $encrypted = New-Object byte[] ($data.Length - 32)
-    [System.Buffer]::BlockCopy($data, 32, $encrypted, 0, $data.Length - 32)
-    
-    $keyBytes = (New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Password, $salt, 100000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)).GetBytes(32)
-    
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($salt)
+    $rng.GetBytes($iv)
+    $rng.Dispose()
+
+    # Deriva 64 bytes: 32 bytes AES-256 + 32 bytes HMAC-SHA256
+    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Password, $salt, 100000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    $keyMaterial = $kdf.GetBytes(64)
+    $kdf.Dispose()
+    $encKey = $keyMaterial[0..31]
+    $macKey = $keyMaterial[32..63]
+
     $aes = [System.Security.Cryptography.Aes]::Create()
-    $aes.Key = $keyBytes
+    $aes.Key = $encKey
     $aes.IV = $iv
     $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
     $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
-    
-    $decryptor = $aes.CreateDecryptor()
-    $decrypted = $decryptor.TransformFinalBlock($encrypted, 0, $encrypted.Length)
-    
-    return [System.Text.Encoding]::UTF8.GetString($decrypted)
+    $encryptor = $aes.CreateEncryptor()
+    $cipher = $encryptor.TransformFinalBlock($Data, 0, $Data.Length)
+    $aes.Dispose()
+
+    # MAC sobre salt + iv + ciphertext (Encrypt-then-MAC)
+    $toMac = New-Object byte[] ($salt.Length + $iv.Length + $cipher.Length)
+    [Buffer]::BlockCopy($salt, 0, $toMac, 0, $salt.Length)
+    [Buffer]::BlockCopy($iv, 0, $toMac, $salt.Length, $iv.Length)
+    [Buffer]::BlockCopy($cipher, 0, $toMac, $salt.Length + $iv.Length, $cipher.Length)
+
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (,$macKey)
+    $tag = $hmac.ComputeHash($toMac)
+    $hmac.Dispose()
+
+    $payload = New-Object byte[] ($toMac.Length + $tag.Length)
+    [Buffer]::BlockCopy($toMac, 0, $payload, 0, $toMac.Length)
+    [Buffer]::BlockCopy($tag, 0, $payload, $toMac.Length, $tag.Length)
+
+    return "KENC2:" + [Convert]::ToBase64String($payload)
 }
 
-# Coletar credenciais do ambiente
-function Get-Credentials {
-    $creds = @{}
-    
-    # Variaveis de ambiente conhecidas
-    $envVars = @(
-        "GITHUB_TOKEN",
-        "POSTGRES_CONNECTION_STRING", 
-        "BRAVE_API_KEY",
-        "GDRIVE_CREDENTIALS",
-        "OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "OPENROUTER_API_KEY",
-        "AZURE_OPENAI_API_KEY",
-        "GOOGLE_API_KEY",
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "DOCKER_HUB_TOKEN",
-        "CLOUDFLARE_API_TOKEN",
-        "VERCEL_TOKEN",
-        "SUPABASE_ACCESS_TOKEN"
-    )
-    
-    foreach ($var in $envVars) {
-        $value = Get-Item "Env:\$var" -ErrorAction SilentlyContinue
-        if ($value) {
-            $creds[$var] = $value.Value
+function Unprotect-KiloData {
+    param([string]$Encoded, [string]$Password)
+    $trimmed = $Encoded.Trim()
+    if ($trimmed.StartsWith("KENC2:")) {
+        $raw = [Convert]::FromBase64String($trimmed.Substring(6))
+        if ($raw.Length -lt 65) { throw "Arquivo KENC2 invalido." }
+        $salt = $raw[0..15]
+        $iv = $raw[16..31]
+        $cipherLen = $raw.Length - 64
+        $cipher = New-Object byte[] $cipherLen
+        [Buffer]::BlockCopy($raw, 32, $cipher, 0, $cipherLen)
+        $tag = New-Object byte[] 32
+        [Buffer]::BlockCopy($raw, 32 + $cipherLen, $tag, 0, 32)
+
+        $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Password, $salt, 100000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+        $keyMaterial = $kdf.GetBytes(64)
+        $kdf.Dispose()
+        $encKey = $keyMaterial[0..31]
+        $macKey = $keyMaterial[32..63]
+
+        $toMac = New-Object byte[] (32 + $cipherLen)
+        [Buffer]::BlockCopy($raw, 0, $toMac, 0, 32 + $cipherLen)
+        $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (,$macKey)
+        $expectedTag = $hmac.ComputeHash($toMac)
+        $hmac.Dispose()
+
+        if (-not (Compare-BytesConstantTime $tag $expectedTag)) {
+            throw "Falha na verificacao de integridade (senha incorreta ou arquivo adulterado)."
         }
+
+        $aes = [System.Security.Cryptography.Aes]::Create()
+        $aes.Key = $encKey
+        $aes.IV = $iv
+        $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
+        $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
+        $decryptor = $aes.CreateDecryptor()
+        $plain = $decryptor.TransformFinalBlock($cipher, 0, $cipher.Length)
+        $aes.Dispose()
+        return [System.Text.Encoding]::UTF8.GetString($plain)
     }
-    
-    # Arquivo .env.local
+
+    # Compatibilidade com formato legado v1 (AES-256-CBC sem MAC)
+    $data = [Convert]::FromBase64String($trimmed)
+    if ($data.Length -lt 33) { throw "Dados criptografados invalidos." }
+    $salt = $data[0..15]
+    $iv = $data[16..31]
+    $cipher = New-Object byte[] ($data.Length - 32)
+    [Buffer]::BlockCopy($data, 32, $cipher, 0, $cipher.Length)
+    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Password, $salt, 100000, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    $key = $kdf.GetBytes(32)
+    $kdf.Dispose()
+    $aes = [System.Security.Cryptography.Aes]::Create()
+    $aes.Key = $key
+    $aes.IV = $iv
+    $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
+    $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
+    $decryptor = $aes.CreateDecryptor()
+    $plain = $decryptor.TransformFinalBlock($cipher, 0, $cipher.Length)
+    $aes.Dispose()
+    return [System.Text.Encoding]::UTF8.GetString($plain)
+}
+
+function Get-CollectedCredentials {
+    $creds = [ordered]@{}
+    foreach ($var in $KnownEnvVars) {
+        $val = [Environment]::GetEnvironmentVariable($var)
+        if ($val) { $creds[$var] = $val }
+    }
     $envLocalPath = Join-Path $KILO_GLOBAL_DIR ".env.local"
-    if (Test-Path $envLocalPath) {
-        $content = Get-Content -LiteralPath $envLocalPath -Raw
-        $creds[".env.local"] = $content
+    if (Test-Path -LiteralPath $envLocalPath) {
+        $creds[".env.local"] = [System.IO.File]::ReadAllText($envLocalPath, [System.Text.Encoding]::UTF8)
     }
-    
-    # GitHub CLI token (se autenticado)
-    try {
-        $ghToken = gh auth token 2>$null
-        if ($ghToken) {
-            $creds["GITHUB_CLI_TOKEN"] = $ghToken.Trim()
-        }
-    } catch {}
-    
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        try {
+            $ghToken = (& gh auth token 2>$null)
+            if ($ghToken) { $creds["GITHUB_CLI_TOKEN"] = $ghToken.Trim() }
+        } catch {}
+    }
     return $creds
 }
 
-# Validar credenciais
-function Test-Credentials {
-    $creds = Get-Credentials
-    $results = @()
-    
-    if ($creds.ContainsKey("GITHUB_TOKEN") -or $creds.ContainsKey("GITHUB_CLI_TOKEN")) {
-        try {
-            $status = gh auth status 2>&1
-            if ($status -match "Logged in") {
-                $results += "✅ GitHub: Autenticado"
-            } else {
-                $results += "❌ GitHub: Nao autenticado"
-            }
-        } catch {
-            $results += "❌ GitHub: Erro ao verificar"
-        }
-    } else {
-        $results += "⚠️ GitHub: Nenhuma credencial encontrada"
-    }
-    
-    if ($creds.ContainsKey("BRAVE_API_KEY")) {
-        $results += "✅ Brave Search: API Key configurada"
-    } else {
-        $results += "⚠️ Brave Search: BRAVE_API_KEY nao configurada"
-    }
-    
-    if ($creds.ContainsKey("POSTGRES_CONNECTION_STRING")) {
-        $results += "✅ PostgreSQL: Connection string configurada"
-    } else {
-        $results += "⚠️ PostgreSQL: POSTGRES_CONNECTION_STRING nao configurada"
-    }
-    
-    if ($creds.ContainsKey("GDRIVE_CREDENTIALS")) {
-        $results += "✅ Google Drive: Credenciais configuradas"
-    } else {
-        $results += "⚠️ Google Drive: GDRIVE_CREDENTIALS nao configurada"
-    }
-    
-    return $results
+function Mask-Value {
+    param([string]$Val)
+    if (-not $Val -or $Val.Length -le 8) { return "****" }
+    return $Val.Substring(0, 4) + "****" + $Val.Substring($Val.Length - 4)
 }
 
-# Main
-$command = if ($args.Count -gt 0) { $args[0] } else { "help" }
+$command = if ($args.Count -gt 0) { [string]$args[0] } else { "help" }
 $params = @{}
 for ($i = 1; $i -lt $args.Count; $i++) {
-    if ($args[$i].StartsWith("-")) {
-        $key = $args[$i].TrimStart("-")
-        if ($i + 1 -lt $args.Count -and -not $args[$i+1].StartsWith("-")) {
-            $params[$key] = $args[$i+1]
+    if ([string]$args[$i] -match '^-(.+)$') {
+        $key = $Matches[1]
+        if ($i + 1 -lt $args.Count -and -not ([string]$args[$i + 1]).StartsWith("-")) {
+            $params[$key] = [string]$args[$i + 1]
             $i++
         } else {
             $params[$key] = $true
@@ -203,96 +197,72 @@ for ($i = 1; $i -lt $args.Count; $i++) {
 
 switch ($command) {
     "backup" {
-        $password = $params["Password"]
-        if (-not $password) {
-            Write-Host "Senha mestra e obrigatoria para backup. Use -Password" -ForegroundColor Red
-            exit 1
+        $password = Get-SecretPassword -Params $params
+        if (-not $password -or $password.Length -lt 4) {
+            throw "Senha mestra deve ter pelo menos 4 caracteres."
         }
-        
-        $creds = Get-Credentials
+        $creds = Get-CollectedCredentials
         if ($creds.Count -eq 0) {
-            Write-Host "Nenhuma credencial encontrada para backup." -ForegroundColor Yellow
+            Write-Host "Nenhuma credencial detectada para backup." -ForegroundColor Yellow
             exit 0
         }
-        
         $json = $creds | ConvertTo-Json -Depth 10 -Compress
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
-        $encrypted = Encrypt-Data -Data $bytes -Password $password
-        
+        $encrypted = Protect-KiloData -Data ([System.Text.Encoding]::UTF8.GetBytes($json)) -Password $password
         $outputPath = $params["Output"]
         if (-not $outputPath) {
-            $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-            $outputPath = Join-Path $BACKUP_DIR "credentials-$timestamp.enc"
+            New-Item -ItemType Directory -Path $BACKUP_DIR -Force | Out-Null
+            $outputPath = Join-Path $BACKUP_DIR ("credentials-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".enc")
         }
-        
-        Set-Content -LiteralPath $outputPath -Value $encrypted -Encoding UTF8
-        Write-Host "Backup criptografado salvo em: $outputPath" -ForegroundColor Green
-        Write-Host "Credenciais incluídas: $($creds.Keys -join ', ')" -ForegroundColor Cyan
+        [System.IO.File]::WriteAllText($outputPath, $encrypted, $Utf8NoBom)
+        Write-Host "Backup autenticado (KENC2 / AES-256-CBC + HMAC-SHA256) salvo em: $outputPath" -ForegroundColor Green
+        Write-Host ("Chaves incluidas ({0}): {1}" -f $creds.Count, ($creds.Keys -join ", ")) -ForegroundColor Cyan
     }
-    
     "restore" {
-        $password = $params["Password"]
-        if (-not $password) {
-            Write-Host "Senha mestra e obrigatoria para restauracao. Use -Password" -ForegroundColor Red
-            exit 1
-        }
-        
+        $password = Get-SecretPassword -Params $params
         $inputPath = $params["Input"]
-        if (-not $inputPath -or -not (Test-Path $inputPath)) {
-            Write-Host "Arquivo de backup nao encontrado. Use -Input" -ForegroundColor Red
-            exit 1
+        if (-not $inputPath -or -not (Test-Path -LiteralPath $inputPath)) {
+            throw "Arquivo de backup .enc nao encontrado. Use -Input <caminho>"
         }
-        
-        $encrypted = Get-Content -LiteralPath $inputPath -Raw
-        try {
-            $json = Decrypt-Data -Base64Data $encrypted -Password $password
-            $creds = $json | ConvertFrom-Json
-            
-            Write-Host "Credenciais restauradas:" -ForegroundColor Green
-            foreach ($key in $creds.Keys) {
-                if ($key -eq ".env.local") {
-                    $envLocalPath = Join-Path $KILO_GLOBAL_DIR ".env.local"
-                    Set-Content -LiteralPath $envLocalPath -Value $creds[$key] -Encoding UTF8
-                    Write-Host "  ✅ .env.local restaurado"
-                } else {
-                    # Definir variavel de ambiente para a sessao atual
-                    [Environment]::SetEnvironmentVariable($key, $creds[$key], "User")
-                    Write-Host "  ✅ $key restaurada (definida no perfil do usuario)"
-                }
+        $encoded = [System.IO.File]::ReadAllText($inputPath, [System.Text.Encoding]::UTF8)
+        $json = Unprotect-KiloData -Encoded $encoded -Password $password
+        $obj = $json | ConvertFrom-Json
+        New-Item -ItemType Directory -Path $KILO_GLOBAL_DIR -Force | Out-Null
+        # Bug fix: PSCustomObject usa PSObject.Properties em vez de .Keys
+        foreach ($prop in $obj.PSObject.Properties) {
+            $k = $prop.Name
+            $v = [string]$prop.Value
+            if ($k -eq ".env.local") {
+                [System.IO.File]::WriteAllText((Join-Path $KILO_GLOBAL_DIR ".env.local"), $v, $Utf8NoBom)
+                Write-Host "  [OK] .env.local restaurado" -ForegroundColor Green
+            } else {
+                [Environment]::SetEnvironmentVariable($k, $v, "User")
+                Write-Host "  [OK] $k restaurada no escopo de usuario" -ForegroundColor Green
             }
-            Write-Host ""
-            Write-Host "IMPORTANTE: Reinicie o terminal/PowerShell para carregar as variaveis restauradas." -ForegroundColor Yellow
-            Write-Host "As variaveis foram salvas no perfil do usuario (persistem apos reinicializacao)." -ForegroundColor Cyan
-        }
-        catch {
-            Write-Host "Falha na descriptografia. Senha incorreta ou arquivo corrompido." -ForegroundColor Red
-            exit 1
         }
     }
-    
     "list" {
-        $creds = Get-Credentials
+        $creds = Get-CollectedCredentials
         if ($creds.Count -eq 0) {
-            Write-Host "Nenhuma credencial encontrada." -ForegroundColor Yellow
+            Write-Host "Nenhuma credencial detectada." -ForegroundColor Yellow
         } else {
-            Write-Host "Credenciais detectadas (valores ocultos):" -ForegroundColor Cyan
-            foreach ($key in $creds.Keys) {
-                $value = $creds[$key]
-                $masked = if ($value.Length -gt 8) { $value.Substring(0,4) + "****" + $value.Substring($value.Length-4) } else { "****" }
-                Write-Host "  $key = $masked"
+            Write-Host "Credenciais detectadas (valores mascarados):" -ForegroundColor Cyan
+            foreach ($k in $creds.Keys) {
+                Write-Host ("  {0} = {1}" -f $k, (Mask-Value $creds[$k]))
             }
         }
     }
-    
     "validate" {
-        Write-Host "Validando credenciais..." -ForegroundColor Cyan
-        $results = Test-Credentials
-        foreach ($r in $results) {
-            Write-Host "  $r"
+        $creds = Get-CollectedCredentials
+        foreach ($var in @("GITHUB_TOKEN", "BRAVE_API_KEY", "POSTGRES_CONNECTION_STRING", "GDRIVE_CREDENTIALS")) {
+            if ($creds.Contains($var) -or ($var -eq "GITHUB_TOKEN" -and $creds.Contains("GITHUB_CLI_TOKEN"))) {
+                Write-Host "  [OK] $var configurada" -ForegroundColor Green
+            } else {
+                Write-Host "  [OPCIONAL] $var nao configurada" -ForegroundColor Yellow
+            }
         }
     }
-    
     default {
-        Show-Help
+        Write-Host "Uso: .\credentials.ps1 <backup|restore|list|validate> [-Output path] [-Input path]" -ForegroundColor Cyan
+        Write-Host "Dica: defina `$env:KILO_MASTER_PASSWORD para evitar passar senha na linha de comando." -ForegroundColor DarkGray
     }
 }
